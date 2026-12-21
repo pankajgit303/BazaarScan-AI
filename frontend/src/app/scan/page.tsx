@@ -8,8 +8,8 @@
  *  - Glowing emerald AI laser scan-line sweeping over the product photo while analyzing
  */
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Camera, ImagePlus, IndianRupee, Loader2, Mic, MicOff, RotateCcw, ScanLine, Sparkles } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Camera, CloudOff, CloudUpload, ImagePlus, IndianRupee, Loader2, Mic, MicOff, RotateCcw, ScanLine, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CameraCapture } from '@/components/CameraCapture';
 import { PhoneGate } from '@/components/PhoneGate';
 import { usePhone } from '@/components/PhoneProvider';
@@ -17,6 +17,7 @@ import { SampleProductPicker } from '@/components/SampleProductPicker';
 import { ScanResultCard } from '@/components/ScanResultCard';
 import { api } from '@/lib/api';
 import { compressImage } from '@/lib/image';
+import { enqueueOfflineScan, listOfflineScans, removeOfflineScan } from '@/lib/offlineQueue';
 import type { Scan } from '@/lib/types';
 import { useRealtimeEvents } from '@/lib/useEvents';
 
@@ -47,6 +48,57 @@ function ScannerBody() {
   const [submitting, setSubmitting] = useState(false);
   const [scan, setScan] = useState<Scan | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState(true);
+  const [queuedCount, setQueuedCount] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+  const [syncToast, setSyncToast] = useState<string | null>(null);
+
+  const refreshQueueCount = useCallback(async () => {
+    const items = await listOfflineScans();
+    setQueuedCount(items.length);
+  }, []);
+
+  const syncOfflineQueue = useCallback(async () => {
+    const items = await listOfflineScans();
+    if (items.length === 0) return;
+    setSyncing(true);
+    let synced = 0;
+    for (const item of items) {
+      try {
+        const fd = new FormData();
+        fd.append('phone', item.phone);
+        fd.append('costPrice', String(item.costPrice));
+        fd.append('image', new File([item.blob], item.filename, { type: item.mimeType }));
+        const res = await api<{ scan: Scan }>('/scans', { method: 'POST', body: fd });
+        await removeOfflineScan(item.id);
+        synced += 1;
+        setScan(res.scan);
+      } catch {
+        break; // still offline or server unreachable
+      }
+    }
+    setSyncing(false);
+    await refreshQueueCount();
+    if (synced > 0) {
+      setSyncToast(`Back online! Synced ${synced} offline scan${synced > 1 ? 's' : ''}.`);
+    }
+  }, [refreshQueueCount]);
+
+  useEffect(() => {
+    setIsOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
+    refreshQueueCount();
+    const onOnline = () => {
+      setIsOnline(true);
+      void syncOfflineQueue();
+    };
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [refreshQueueCount, syncOfflineQueue]);
 
   // Instant SSE updates when the worker finishes analysing this scan
   const { connected: sseConnected } = useRealtimeEvents(phone, {
@@ -140,6 +192,19 @@ function ScannerBody() {
     setError(null);
     try {
       const compressed = await compressImage(file);
+      if (!navigator.onLine) {
+        await enqueueOfflineScan({
+          phone,
+          costPrice: cost,
+          blob: compressed,
+          filename: compressed.name,
+          mimeType: compressed.type || 'image/jpeg',
+        });
+        await refreshQueueCount();
+        setFile(null);
+        setSyncToast('Offline Mode — Saved to device queue! Will auto-sync when online.');
+        return;
+      }
       const fd = new FormData();
       fd.append('phone', phone);
       fd.append('costPrice', String(cost));
@@ -147,7 +212,21 @@ function ScannerBody() {
       const res = await api<{ scan: Scan }>('/scans', { method: 'POST', body: fd });
       setScan(res.scan);
     } catch (err) {
-      setError((err as Error).message);
+      if (!navigator.onLine) {
+        const compressed = await compressImage(file);
+        await enqueueOfflineScan({
+          phone,
+          costPrice: cost,
+          blob: compressed,
+          filename: compressed.name,
+          mimeType: compressed.type || 'image/jpeg',
+        });
+        await refreshQueueCount();
+        setFile(null);
+        setSyncToast('Offline Mode — Saved to device queue! Will auto-sync when online.');
+      } else {
+        setError((err as Error).message);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -171,6 +250,34 @@ function ScannerBody() {
           </motion.button>
         )}
       </div>
+
+      {/* Offline Mode / Queued Scans Banner */}
+      {(!isOnline || queuedCount > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 dark:bg-amber-900/30 dark:text-amber-200 dark:ring-amber-700/50">
+          <span className="flex items-center gap-2">
+            <CloudOff className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            {!isOnline
+              ? `Offline Mode — Saved to Queue (${queuedCount} pending)`
+              : `${queuedCount} offline scan${queuedCount > 1 ? 's' : ''} ready to sync`}
+          </span>
+          {isOnline && queuedCount > 0 && (
+            <button
+              type="button"
+              onClick={syncOfflineQueue}
+              disabled={syncing}
+              className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1 text-xs font-bold text-white hover:bg-amber-600"
+            >
+              <CloudUpload className="h-3.5 w-3.5" /> {syncing ? 'Syncing…' : 'Sync Now'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {syncToast && (
+        <div className="rounded-xl bg-brand-50 px-4 py-2.5 text-xs font-semibold text-brand-800 dark:bg-brand-900/40 dark:text-brand-200">
+          {syncToast}
+        </div>
+      )}
 
       <AnimatePresence mode="wait">
         {!scan && (

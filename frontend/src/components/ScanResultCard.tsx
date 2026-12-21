@@ -7,6 +7,7 @@ import {
   Clock,
   Copy,
   Download,
+  FileText,
   Gift,
   IndianRupee,
   Megaphone,
@@ -18,9 +19,13 @@ import {
 import { useState } from 'react';
 import { api, postJson } from '@/lib/api';
 import { formatINR, formatPct, formatPhone } from '@/lib/format';
+import { downloadPdfReceipt } from '@/lib/pdfReceipt';
 import { downloadStatusCard } from '@/lib/statusCard';
 import type { PaymentStatus, Scan } from '@/lib/types';
 import { AnimatedNumber } from './AnimatedNumber';
+import { BargainingAssistant } from './BargainingAssistant';
+import { useShopProfile } from './ShopProfileProvider';
+import { UpiQrPanel } from './UpiQrPanel';
 import { VerdictBadge } from './VerdictBadge';
 
 type CaptionLang = 'en' | 'hi' | 'bn';
@@ -60,6 +65,7 @@ function Stat({
 /** Full AI result: identification, animated profit plan, multilingual captions, 9:16 Status Card download, and Paid/Udhaar Mark Sold. */
 export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: string; onUpdated?: (s: Scan) => void }) {
   const prefersReduced = useReducedMotion();
+  const { profile } = useShopProfile();
   const [lang, setLang] = useState<CaptionLang>('en');
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -97,7 +103,7 @@ export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: 
     setDownloading(true);
     setError(null);
     try {
-      await downloadStatusCard(scan, formatPhone(phone));
+      await downloadStatusCard(scan, profile.shopName || formatPhone(phone));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -255,11 +261,28 @@ export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: 
             <p className="flex items-center gap-1.5 font-semibold text-saffron-600">
               <Gift className="h-4 w-4" /> Combo / upsell idea
             </p>
-            <p className="mt-1 text-slate-700">{scan.comboStrategy}</p>
+            <p className="mt-1 text-slate-700 dark:text-slate-200">{scan.comboStrategy}</p>
           </div>
         )}
 
-        {/* Mark Sold + Paid / Udhaar Toggle */}
+        {/* AI Bargaining Assistant */}
+        {scan.suggestedPrice !== null && (
+          <BargainingAssistant
+            costPrice={scan.costPrice}
+            suggestedPrice={scan.suggestedPrice}
+            productName={scan.productName ?? 'this item'}
+          />
+        )}
+
+        {/* Dynamic UPI Payment QR */}
+        {(scan.soldPrice ?? scan.suggestedPrice) !== null && (
+          <UpiQrPanel
+            amount={scan.soldPrice ?? scan.suggestedPrice ?? scan.costPrice}
+            productName={scan.productName}
+          />
+        )}
+
+        {/* Mark Sold + Paid / Udhaar Toggle + 1-Click PDF Bill */}
         {scan.isSold ? (
           <motion.div
             initial={{ scale: 0.94, opacity: 0 }}
@@ -275,15 +298,30 @@ export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: 
                 ? `Udhaar Pending: ${formatINR(scan.soldPrice)}${scan.customerName ? ` (${scan.customerName})` : ''}`
                 : `Sold for ${formatINR(scan.soldPrice)} · Profit ${formatINR((scan.soldPrice ?? 0) - scan.costPrice)}`}
             </span>
-            {scan.paymentStatus === 'UDHAAR' && (
+            <div className="flex items-center gap-1.5">
               <button
-                onClick={settleUdhaar}
-                disabled={saving}
-                className="rounded-lg bg-white/20 px-3 py-1 text-xs font-bold text-white hover:bg-white/30"
+                type="button"
+                onClick={() =>
+                  downloadPdfReceipt(scan, {
+                    shopName: profile.shopName,
+                    upiId: profile.upiId,
+                    shopPhone: phone,
+                  })
+                }
+                className="inline-flex items-center gap-1 rounded-lg bg-white/20 px-2.5 py-1 text-xs font-bold text-white hover:bg-white/30"
               >
-                {saving ? 'Updating…' : 'Mark Paid'}
+                <FileText className="h-3.5 w-3.5" /> PDF Bill
               </button>
-            )}
+              {scan.paymentStatus === 'UDHAAR' && (
+                <button
+                  onClick={settleUdhaar}
+                  disabled={saving}
+                  className="rounded-lg bg-white/20 px-3 py-1 text-xs font-bold text-white hover:bg-white/30"
+                >
+                  {saving ? 'Updating…' : 'Mark Paid'}
+                </button>
+              )}
+            </div>
           </motion.div>
         ) : (
           <div className="space-y-2 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200/60 dark:bg-slate-800/60 dark:ring-white/10">

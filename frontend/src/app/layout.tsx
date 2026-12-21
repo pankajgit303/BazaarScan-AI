@@ -5,6 +5,7 @@ import { AppShell } from '@/components/AppShell';
 import { MotionProvider } from '@/components/MotionProvider';
 import { PhoneProvider } from '@/components/PhoneProvider';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
+import { ShopProfileProvider } from '@/components/ShopProfileProvider';
 import { ThemeProvider } from '@/components/ThemeProvider';
 
 const inter = Inter({
@@ -44,9 +45,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <ThemeProvider>
           <MotionProvider>
-            <PhoneProvider>
-              <AppShell>{children}</AppShell>
-            </PhoneProvider>
+            <ShopProfileProvider>
+              <PhoneProvider>
+                <AppShell>{children}</AppShell>
+              </PhoneProvider>
+            </ShopProfileProvider>
           </MotionProvider>
         </ThemeProvider>
         <ServiceWorkerRegister />

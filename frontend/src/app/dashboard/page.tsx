@@ -8,7 +8,7 @@
  *  - One-click "Send Daily Report" button
  */
 import { AnimatePresence, motion } from 'framer-motion';
-import { BarChart3, BellRing, Camera, CheckCircle2, RefreshCw, ShoppingBag, Wallet } from 'lucide-react';
+import { BarChart3, BellRing, Camera, CheckCircle2, Download, Eye, EyeOff, FileText, Lock, RefreshCw, ShoppingBag, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatedNumber } from '@/components/AnimatedNumber';
@@ -16,9 +16,11 @@ import { EmptyDashboardIllustration } from '@/components/EmptyIllustrations';
 import { PhoneGate } from '@/components/PhoneGate';
 import { usePhone } from '@/components/PhoneProvider';
 import { ScanResultCard } from '@/components/ScanResultCard';
+import { hashPin, useShopProfile } from '@/components/ShopProfileProvider';
 import { VerdictBadge } from '@/components/VerdictBadge';
 import { api, postJson } from '@/lib/api';
 import { formatINR, formatINRCompact, formatPct, timeAgo, weekday } from '@/lib/format';
+import { downloadPdfReceipt } from '@/lib/pdfReceipt';
 import type { Dashboard, Scan } from '@/lib/types';
 
 function Metric({
@@ -63,11 +65,93 @@ function Metric({
 
 function DashboardBody() {
   const { phone } = usePhone();
+  const { profile } = useShopProfile();
   const [data, setData] = useState<Dashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Scan | null>(null);
   const [sendingReport, setSendingReport] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [privacyMode, setPrivacyMode] = useState(false);
+  const [pinPromptOpen, setPinPromptOpen] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
+
+  const togglePrivacy = () => {
+    if (!privacyMode) {
+      setPrivacyMode(true);
+      setToast('Privacy Mode ON — Cost & profit figures are hidden from customers.');
+      return;
+    }
+    if (profile.privacyPinHash) {
+      setPinInput('');
+      setPinError(null);
+      setPinPromptOpen(true);
+    } else {
+      setPrivacyMode(false);
+    }
+  };
+
+  const unlockPrivacy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const hashed = await hashPin(pinInput);
+    if (hashed === profile.privacyPinHash) {
+      setPrivacyMode(false);
+      setPinPromptOpen(false);
+      setPinInput('');
+    } else {
+      setPinError('Incorrect 4-digit PIN');
+    }
+  };
+
+  const exportCsv = () => {
+    if (!data?.recentScans.length) return;
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const headers = [
+      'Date (IST)',
+      'Scan ID',
+      'Product',
+      'Category',
+      'Cost Price (INR)',
+      'Suggested Price (INR)',
+      'Sold',
+      'Final Selling Price (INR)',
+      'Net Profit (INR)',
+      'Margin (%)',
+      'Recommendation',
+      'Payment Status',
+      'Customer Name',
+    ];
+    const rows = data.recentScans.map((s) => {
+      const dateIST = new Date(s.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+      const actualProfit = s.isSold && s.soldPrice !== null ? s.soldPrice - s.costPrice : s.netProfit;
+      return [
+        dateIST,
+        s.id,
+        s.productName ?? '',
+        s.category ?? '',
+        s.costPrice,
+        s.suggestedPrice ?? '',
+        s.isSold ? 'YES' : 'NO',
+        s.soldPrice ?? '',
+        actualProfit ?? '',
+        s.marginPct ?? '',
+        s.recommendation ?? '',
+        s.isSold ? s.paymentStatus : '',
+        s.customerName ?? '',
+      ]
+        .map(esc)
+        .join(',');
+    });
+    const csv = [headers.map(esc).join(','), ...rows].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bazaarscan-accounting-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setToast('Exported accounting CSV!');
+  };
 
   const load = useCallback(async () => {
     if (!phone) return;
@@ -149,10 +233,25 @@ function DashboardBody() {
             <Wallet className="h-5 w-5 text-brand-600" /> Profit Dashboard
           </h1>
           <p className="text-sm text-slate-500">
-            Today: {today?.totalScans ?? 0} scans · {formatINR(today?.estimatedProfit ?? 0)} est. profit
+            Today: {today?.totalScans ?? 0} scans · {privacyMode ? '₹ ••••' : `${formatINR(today?.estimatedProfit ?? 0)} est. profit`}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <motion.button
+            whileTap={{ scale: 0.96 }}
+            onClick={togglePrivacy}
+            className={`btn text-xs ${
+              privacyMode
+                ? 'bg-slate-900 text-white dark:bg-amber-500 dark:text-slate-950'
+                : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700'
+            }`}
+          >
+            {privacyMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            {privacyMode ? 'Privacy ON' : 'Hide Profit'}
+          </motion.button>
+          <motion.button whileTap={{ scale: 0.96 }} onClick={exportCsv} className="btn-secondary text-xs">
+            <Download className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" /> Export CSV
+          </motion.button>
           <motion.button
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.96 }}
@@ -174,6 +273,50 @@ function DashboardBody() {
         </div>
       </div>
 
+      {/* Optional 4-digit PIN Unlock Modal */}
+      <AnimatePresence>
+        {pinPromptOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+            <motion.form
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              onSubmit={unlockPrivacy}
+              className="card w-full max-w-xs space-y-4 rounded-3xl p-6 text-center shadow-2xl"
+            >
+              <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
+                <Lock className="h-6 w-6" />
+              </span>
+              <div>
+                <h3 className="font-bold text-slate-900 dark:text-white">Enter 4-Digit PIN</h3>
+                <p className="text-xs text-slate-500">Unlock cost prices &amp; profit margins</p>
+              </div>
+              <input
+                autoFocus
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                className="input text-center text-xl font-bold tracking-[0.5em]"
+                value={pinInput}
+                onChange={(e) => {
+                  setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
+                  setPinError(null);
+                }}
+              />
+              {pinError && <p className="text-xs font-semibold text-rose-600">{pinError}</p>}
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setPinPromptOpen(false)} className="btn-ghost flex-1 text-xs">
+                  Cancel
+                </button>
+                <button type="submit" disabled={pinInput.length !== 4} className="btn-primary flex-1 text-xs">
+                  Unlock
+                </button>
+              </div>
+            </motion.form>
+          </div>
+        )}
+      </AnimatePresence>
+
       <AnimatePresence>
         {toast && (
           <motion.div
@@ -187,19 +330,19 @@ function DashboardBody() {
         )}
       </AnimatePresence>
 
-      {/* KPI cards with animated counters (including Pending Udhaar) */}
+      {/* KPI cards with animated counters (masked in Privacy Mode) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Metric
           index={0}
           label="Potential Net Profit"
-          value={<AnimatedNumber value={totals.potentialProfit} format={formatINRCompact} />}
+          value={privacyMode ? '₹ ••••' : <AnimatedNumber value={totals.potentialProfit} format={formatINRCompact} />}
           sub={`From ${totals.buyCount} Buy picks`}
           accent
         />
         <Metric
           index={1}
           label="Realised Profit"
-          value={<AnimatedNumber value={totals.realisedProfit} format={formatINRCompact} />}
+          value={privacyMode ? '₹ ••••' : <AnimatedNumber value={totals.realisedProfit} format={formatINRCompact} />}
           sub={`${totals.soldCount} sold · ${formatINRCompact(totals.soldRevenue)} rev`}
         />
         <Metric
@@ -215,7 +358,7 @@ function DashboardBody() {
         <Metric
           index={3}
           label="Avg. Profit Margin"
-          value={<AnimatedNumber value={totals.avgMarginPct} format={formatPct} />}
+          value={privacyMode ? '••.••%' : <AnimatedNumber value={totals.avgMarginPct} format={formatPct} />}
           sub={`${totals.totalScans} total scans`}
         />
         <Metric
@@ -347,17 +490,40 @@ function DashboardBody() {
                   )}
                 </div>
                 <p className="tabular-nums text-xs text-slate-500 dark:text-slate-400">
-                  Cost {formatINR(s.costPrice)} → Sell {formatINR(s.suggestedPrice)} · {timeAgo(s.createdAt)}
+                  Cost {privacyMode ? '₹•••' : formatINR(s.costPrice)} → Sell {formatINR(s.suggestedPrice)} · {timeAgo(s.createdAt)}
                 </p>
               </div>
-              <div className="text-right">
-                <VerdictBadge value={s.recommendation} />
-                {s.netProfit !== null && (
-                  <p className={`tabular-nums mt-1 text-xs font-bold ${s.netProfit > 0 ? 'text-brand-700 dark:text-brand-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                    {s.netProfit > 0 ? '+' : ''}
-                    {formatINR(s.netProfit)} ({formatPct(s.marginPct)})
-                  </p>
+              <div className="flex items-center gap-2 text-right">
+                {s.isSold && (
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      downloadPdfReceipt(s, { shopName: profile.shopName, upiId: profile.upiId, shopPhone: phone ?? undefined });
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.stopPropagation();
+                        downloadPdfReceipt(s, { shopName: profile.shopName, upiId: profile.upiId, shopPhone: phone ?? undefined });
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-brand-50 hover:text-brand-700 dark:bg-slate-800 dark:text-slate-200"
+                    title="Download PDF Bill"
+                  >
+                    <FileText className="h-3.5 w-3.5" /> Bill
+                  </span>
                 )}
+                <div>
+                  <VerdictBadge value={s.recommendation} />
+                  {s.netProfit !== null && (
+                    <p className={`tabular-nums mt-1 text-xs font-bold ${s.netProfit > 0 ? 'text-brand-700 dark:text-brand-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                      {privacyMode
+                        ? '₹ •••'
+                        : `${s.netProfit > 0 ? '+' : ''}${formatINR(s.netProfit)} (${formatPct(s.marginPct)})`}
+                    </p>
+                  )}
+                </div>
               </div>
             </motion.button>
           ))}

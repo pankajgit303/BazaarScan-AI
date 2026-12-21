@@ -1,13 +1,15 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { Home, LayoutDashboard, LogOut, MessageCircle, Moon, ScanLine, Sun, Users } from 'lucide-react';
+import { Home, LayoutDashboard, LogOut, MessageCircle, Moon, ScanLine, Settings, Sun, Users } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { formatPhone } from '@/lib/format';
 import { Footer } from './Footer';
 import { usePhone } from './PhoneProvider';
+import { useShopProfile } from './ShopProfileProvider';
+import { ShopSettingsModal } from './ShopSettingsModal';
 import { useTheme } from './ThemeProvider';
 
 const NAV = [
@@ -35,6 +37,7 @@ export function Logo() {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { phone, setPhone } = usePhone();
+  const { setSettingsOpen } = useShopProfile();
   const { theme, toggle } = useTheme();
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
   const fullBleed = pathname.startsWith('/simulator');
@@ -77,6 +80,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-2">
             <motion.button
               whileTap={{ scale: 0.92 }}
+              onClick={() => setSettingsOpen(true)}
+              className="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              aria-label="Shop & UPI settings"
+              title="Shop Name & UPI Settings"
+            >
+              <Settings className="h-4 w-4" />
+            </motion.button>
+
+            <motion.button
+              whileTap={{ scale: 0.92 }}
               onClick={toggle}
               className="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-amber-400 dark:hover:bg-slate-700"
               aria-label="Toggle dark mode"
@@ -113,6 +126,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </motion.main>
 
       <Footer compact={fullBleed} />
+      <ShopSettingsModal />
 
       {/* Frosted glass mobile bottom dock with glowing floating Scan CTA */}
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/60 bg-white/85 backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-900/85 md:hidden">
