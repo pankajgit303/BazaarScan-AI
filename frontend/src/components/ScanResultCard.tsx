@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { api, postJson } from '@/lib/api';
+import { getLocalizedCaption, type CaptionLang } from '@/lib/captions';
 import { formatINR, formatPct, formatPhone } from '@/lib/format';
 import { downloadPdfReceipt } from '@/lib/pdfReceipt';
 import { downloadStatusCard } from '@/lib/statusCard';
@@ -27,8 +28,6 @@ import { BargainingAssistant } from './BargainingAssistant';
 import { useShopProfile } from './ShopProfileProvider';
 import { UpiQrPanel } from './UpiQrPanel';
 import { VerdictBadge } from './VerdictBadge';
-
-type CaptionLang = 'en' | 'hi' | 'bn';
 
 function Stat({
   label,
@@ -75,12 +74,7 @@ export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const activeCaptionBody =
-    lang === 'hi'
-      ? scan.captionHindi || scan.marketingCaption
-      : lang === 'bn'
-        ? scan.captionBengali || scan.marketingCaption
-        : scan.marketingCaption;
+  const activeCaptionBody = getLocalizedCaption(scan, lang);
 
   const fullCaption = [activeCaptionBody, scan.hashtags.join(' ')].filter(Boolean).join('\n\n');
   const profitTone = (scan.netProfit ?? 0) > 0 ? 'good' : 'bad';

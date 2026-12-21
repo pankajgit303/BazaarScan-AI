@@ -119,7 +119,21 @@ function normaliseAnalysis(a: AiAnalysis): AiAnalysis {
         .map((h) => (h.startsWith('#') ? h : `#${h}`)),
     ),
   ).slice(0, 12);
-  return { ...a, estimatedMarketPriceLow: low, estimatedMarketPriceHigh: high, hashtags };
+  const price = Math.round(a.recommendedSellingPrice);
+  const marketingCaptionHindi =
+    a.marketingCaptionHindi?.trim() ||
+    `✨ Naya Stock Aa Gaya Hai! ✨\n${a.productName} (${a.material}) — ${a.quality} quality 💯\nSirf ₹${price} mein! Limited stock, book karne ke liye abhi WhatsApp karein 📲`;
+  const marketingCaptionBengali =
+    a.marketingCaptionBengali?.trim() ||
+    `✨ নতুন কালেকশন চলে এসেছে! ✨\n${a.productName} (${a.material}) — দারুণ কোয়ালিটি 💯\nমাত্র ₹${price} টাকায়! স্টক সীমিত, অর্ডার করতে এখনই WhatsApp করুন 📲`;
+  return {
+    ...a,
+    estimatedMarketPriceLow: low,
+    estimatedMarketPriceHigh: high,
+    marketingCaptionHindi,
+    marketingCaptionBengali,
+    hashtags,
+  };
 }
 
 export async function analyzeProduct(input: AnalyzeInput): Promise<AnalyzeResult> {

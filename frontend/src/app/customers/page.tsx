@@ -24,20 +24,15 @@ import { EmptyBuyersIllustration } from '@/components/EmptyIllustrations';
 import { PhoneGate } from '@/components/PhoneGate';
 import { usePhone } from '@/components/PhoneProvider';
 import { api, postJson } from '@/lib/api';
+import { getLocalizedCaption, type CaptionLang } from '@/lib/captions';
 import { formatINR, formatPhone } from '@/lib/format';
 import type { Broadcast, BroadcastLink, Customer, Scan } from '@/lib/types';
 
 const TAGS = ['ALL', 'VIP', 'Wholesale', 'Retail'] as const;
-type Lang = 'en' | 'hi' | 'bn';
+type Lang = CaptionLang;
 
 function getScanCaption(scan: Scan, lang: Lang): string {
-  const base =
-    lang === 'hi'
-      ? scan.captionHindi || scan.marketingCaption
-      : lang === 'bn'
-        ? scan.captionBengali || scan.marketingCaption
-        : scan.marketingCaption;
-  return [base, scan.hashtags.join(' ')].filter(Boolean).join('\n\n');
+  return [getLocalizedCaption(scan, lang), scan.hashtags.join(' ')].filter(Boolean).join('\n\n');
 }
 
 function CustomersBody() {
