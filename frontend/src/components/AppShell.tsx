@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { formatPhone } from '@/lib/format';
+import { Footer } from './Footer';
 import { usePhone } from './PhoneProvider';
 import { useTheme } from './ThemeProvider';
 
@@ -106,10 +107,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22, ease: 'easeOut' }}
-        className={`mx-auto w-full flex-1 ${fullBleed ? 'max-w-6xl md:px-4 md:py-6' : 'max-w-6xl px-4 py-5 md:py-8'} pb-24 md:pb-8`}
+        className={`mx-auto w-full flex-1 ${fullBleed ? 'max-w-6xl md:px-4 md:py-4' : 'max-w-6xl px-4 py-5 md:py-8'}`}
       >
         {children}
       </motion.main>
+
+      <Footer compact={fullBleed} />
 
       {/* Frosted glass mobile bottom dock with glowing floating Scan CTA */}
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/60 bg-white/85 backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-900/85 md:hidden">
