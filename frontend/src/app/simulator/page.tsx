@@ -6,6 +6,7 @@
  * send commands ("REPORT", "SOLD 749", "HELP"), and see the exact WhatsApp
  * replies produced asynchronously by BullMQ + Gemini Vision + Profit Engine.
  */
+import { AnimatePresence, motion } from 'framer-motion';
 import { Camera, CheckCheck, Paperclip, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CameraCapture } from '@/components/CameraCapture';
@@ -110,75 +111,104 @@ function SimulatorBody() {
       {/* WhatsApp header */}
       <div className="flex items-center justify-between bg-wa-header px-4 py-3 text-white">
         <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-full bg-wa-green text-white">
+          <span className="grid h-10 w-10 place-items-center rounded-full bg-wa-green text-white shadow-sm">
             <Sparkles className="h-5 w-5" />
           </span>
           <div>
             <p className="font-bold leading-tight">BazaarScan AI</p>
             <p className="text-xs text-emerald-100/90">
-              {isWaitingForAi ? 'analysing product…' : `Simulator · ${phone ? formatPhone(phone) : ''}`}
+              {isWaitingForAi ? 'AI is analyzing…' : `Simulator · ${phone ? formatPhone(phone) : ''}`}
             </p>
           </div>
         </div>
-        <button
+        <motion.button
+          whileTap={{ scale: 0.9 }}
           onClick={clearChat}
           className="rounded-lg p-2 text-emerald-100 hover:bg-white/10"
           title="Clear simulator chat"
           aria-label="Clear chat"
         >
           <Trash2 className="h-4 w-4" />
-        </button>
+        </motion.button>
       </div>
 
       {/* Chat feed */}
       <div className="wa-wallpaper flex-1 space-y-2.5 overflow-y-auto p-3 sm:p-4">
         {messages.length === 0 && (
-          <div className="mx-auto my-6 max-w-sm rounded-xl bg-white/95 p-4 text-center shadow-sm">
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mx-auto my-6 max-w-sm rounded-xl bg-white/95 p-4 text-center shadow-sm"
+          >
             <p className="font-bold text-slate-800">Try the live WhatsApp flow</p>
             <p className="mt-1 text-xs text-slate-600">
               Tap the camera or clip icon below to attach a product photo, keep caption{' '}
               <code className="rounded bg-slate-100 px-1 py-0.5 font-semibold">Cost: 450</code>, and hit send!
             </p>
-          </div>
+          </motion.div>
         )}
 
-        {messages.map((m) => {
-          const outbound = m.direction === 'OUTBOUND';
-          return (
-            <div key={m.id} className={`flex ${outbound ? 'justify-start' : 'justify-end'}`}>
-              <div
-                className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm shadow-sm ${
-                  outbound
-                    ? 'rounded-tl-sm bg-white text-slate-900'
-                    : 'rounded-tr-sm bg-wa-bubble text-slate-900'
-                }`}
+        <AnimatePresence initial={false}>
+          {messages.map((m) => {
+            const outbound = m.direction === 'OUTBOUND';
+            return (
+              <motion.div
+                key={m.id}
+                layout="position"
+                initial={{ opacity: 0, y: 12, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.94 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                className={`flex ${outbound ? 'justify-start' : 'justify-end'}`}
               >
-                {m.imageUrl && (
-                  <img
-                    src={m.imageUrl}
-                    alt="Uploaded product"
-                    className="mb-2 max-h-60 w-full rounded-xl object-cover"
-                  />
-                )}
-                <WhatsAppText text={m.body} className="leading-relaxed" />
-                <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-500">
-                  <span>{clockTime(m.createdAt)}</span>
-                  {!outbound && <CheckCheck className="h-3.5 w-3.5 text-sky-500" />}
+                <div
+                  className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm shadow-sm ${
+                    outbound
+                      ? 'rounded-tl-sm bg-white text-slate-900'
+                      : 'rounded-tr-sm bg-wa-bubble text-slate-900'
+                  }`}
+                >
+                  {m.imageUrl && (
+                    <img
+                      src={m.imageUrl}
+                      alt="Uploaded product"
+                      className="mb-2 max-h-60 w-full rounded-xl object-cover"
+                    />
+                  )}
+                  <WhatsAppText text={m.body} className="leading-relaxed" />
+                  <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-500">
+                    <span>{clockTime(m.createdAt)}</span>
+                    {!outbound && <CheckCheck className="h-3.5 w-3.5 text-sky-500" />}
+                  </div>
                 </div>
-              </div>
-            </div>
-          );
-        })}
+              </motion.div>
+            );
+          })}
 
-        {isWaitingForAi && (
-          <div className="flex justify-start">
-            <div className="flex items-center gap-1 rounded-2xl rounded-tl-sm bg-white px-4 py-3 shadow-sm">
-              <span className="h-2 w-2 rounded-full bg-slate-400 animate-blink" />
-              <span className="h-2 w-2 rounded-full bg-slate-400 animate-blink [animation-delay:200ms]" />
-              <span className="h-2 w-2 rounded-full bg-slate-400 animate-blink [animation-delay:400ms]" />
-            </div>
-          </div>
-        )}
+          {isWaitingForAi && (
+            <motion.div
+              key="typing-indicator"
+              initial={{ opacity: 0, y: 8, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              className="flex justify-start"
+            >
+              <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm bg-white px-4 py-2.5 text-xs font-medium text-slate-600 shadow-sm">
+                <span>AI is analyzing</span>
+                <span className="flex items-center gap-1">
+                  {[0, 1, 2].map((i) => (
+                    <motion.span
+                      key={i}
+                      className="h-1.5 w-1.5 rounded-full bg-wa-teal"
+                      animate={{ y: [0, -4, 0] }}
+                      transition={{ duration: 0.65, repeat: Infinity, delay: i * 0.14, ease: 'easeInOut' }}
+                    />
+                  ))}
+                </span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <div ref={bottomRef} />
       </div>
 
@@ -190,31 +220,40 @@ function SimulatorBody() {
       )}
 
       {/* Pending attachment preview */}
-      {preview && (
-        <div className="flex items-center gap-3 border-t border-slate-200 bg-slate-50 px-3 py-2">
-          <img src={preview} alt="Attachment" className="h-12 w-12 rounded-lg object-cover" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-slate-700">{file?.name}</p>
-            <p className="text-[11px] text-slate-500">Add cost in caption, e.g. Cost: 450</p>
-          </div>
-          <button onClick={() => setFile(null)} className="rounded-full p-1 text-slate-500 hover:bg-slate-200">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      <AnimatePresence>
+        {preview && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="flex items-center gap-3 overflow-hidden border-t border-slate-200 bg-slate-50 px-3 py-2"
+          >
+            <img src={preview} alt="Attachment" className="h-12 w-12 rounded-lg object-cover" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-slate-700">{file?.name}</p>
+              <p className="text-[11px] text-slate-500">Add cost in caption, e.g. Cost: 450</p>
+            </div>
+            <button onClick={() => setFile(null)} className="rounded-full p-1 text-slate-500 hover:bg-slate-200">
+              <X className="h-4 w-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Quick command chips */}
       <div className="no-scrollbar flex gap-1.5 overflow-x-auto border-t border-slate-200/70 bg-slate-50 px-3 py-1.5">
         {QUICK_CMDS.map((cmd) => (
-          <button
+          <motion.button
             key={cmd}
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.94 }}
             type="button"
             disabled={sending}
             onClick={() => sendMessage(cmd)}
             className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-semibold text-wa-header ring-1 ring-slate-200 hover:bg-emerald-50"
           >
             {cmd}
-          </button>
+          </motion.button>
         ))}
       </div>
 
@@ -228,22 +267,24 @@ function SimulatorBody() {
         }}
         className="flex items-center gap-2 bg-slate-100 px-3 py-2"
       >
-        <button
+        <motion.button
+          whileTap={{ scale: 0.9 }}
           type="button"
           onClick={() => fileRef.current?.click()}
           className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-200"
           aria-label="Attach photo"
         >
           <Paperclip className="h-5 w-5" />
-        </button>
-        <button
+        </motion.button>
+        <motion.button
+          whileTap={{ scale: 0.9 }}
           type="button"
           onClick={() => setCameraOpen((v) => !v)}
           className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-200"
           aria-label="Open camera"
         >
           <Camera className="h-5 w-5" />
-        </button>
+        </motion.button>
         <input
           type="text"
           placeholder={file ? 'Caption (e.g. Cost: 450)' : 'Type a message or attach a photo…'}
@@ -251,14 +292,16 @@ function SimulatorBody() {
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
-        <button
+        <motion.button
+          whileHover={{ scale: 1.06 }}
+          whileTap={{ scale: 0.92 }}
           type="submit"
           disabled={sending || (!file && !text.trim())}
           className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-wa-teal text-white transition hover:bg-wa-header disabled:opacity-50"
           aria-label="Send"
         >
           <Send className="h-4 w-4" />
-        </button>
+        </motion.button>
         <input
           ref={fileRef}
           type="file"

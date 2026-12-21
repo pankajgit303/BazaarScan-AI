@@ -1,5 +1,6 @@
 'use client';
 
+import { motion } from 'framer-motion';
 import { Camera, Home, LayoutDashboard, LogOut, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -16,7 +17,7 @@ const NAV = [
 export function Logo() {
   return (
     <Link href="/" className="flex items-center gap-2">
-      <img src="/icon.svg" alt="" className="h-8 w-8 rounded-lg" />
+      <motion.img whileHover={{ rotate: -6, scale: 1.06 }} src="/icon.svg" alt="" className="h-8 w-8 rounded-lg" />
       <span className="text-lg font-extrabold tracking-tight">
         Bazaar<span className="text-brand-600">Scan</span> <span className="text-saffron-500">AI</span>
       </span>
@@ -37,35 +38,48 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
           <Logo />
           <nav className="hidden items-center gap-1 md:flex">
-            {NAV.map(({ href, label, icon: Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
-                  isActive(href) ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                <Icon className="h-4 w-4" /> {label === 'WhatsApp' ? 'WhatsApp Simulator' : label === 'Profit' ? 'Dashboard' : label}
-              </Link>
-            ))}
+            {NAV.map(({ href, label, icon: Icon }) => {
+              const active = isActive(href);
+              return (
+                <motion.div key={href} whileHover={{ y: -1 }} whileTap={{ scale: 0.96 }}>
+                  <Link
+                    href={href}
+                    className={`relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                      active ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />{' '}
+                    {label === 'WhatsApp' ? 'WhatsApp Simulator' : label === 'Profit' ? 'Dashboard' : label}
+                  </Link>
+                </motion.div>
+              );
+            })}
           </nav>
           {phone ? (
-            <button
+            <motion.button
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.96 }}
               onClick={() => setPhone(null)}
               className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200"
               title="Switch WhatsApp number"
             >
               {formatPhone(phone)} <LogOut className="h-3.5 w-3.5" />
-            </button>
+            </motion.button>
           ) : (
             <span className="hidden text-xs text-slate-400 sm:block">WhatsApp-first profit assistant</span>
           )}
         </div>
       </header>
 
-      <main className={`mx-auto w-full flex-1 ${fullBleed ? 'max-w-6xl md:px-4 md:py-6' : 'max-w-6xl px-4 py-5 md:py-8'} pb-24 md:pb-8`}>
+      <motion.main
+        key={pathname}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: 'easeOut' }}
+        className={`mx-auto w-full flex-1 ${fullBleed ? 'max-w-6xl md:px-4 md:py-6' : 'max-w-6xl px-4 py-5 md:py-8'} pb-24 md:pb-8`}
+      >
         {children}
-      </main>
+      </motion.main>
 
       {/* Mobile bottom navigation */}
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
@@ -79,9 +93,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }`}
             >
               {href === '/scan' ? (
-                <span className="-mt-6 grid h-12 w-12 place-items-center rounded-full bg-brand-600 text-white shadow-lg ring-4 ring-white">
+                <motion.span
+                  whileTap={{ scale: 0.9 }}
+                  className="-mt-6 grid h-12 w-12 place-items-center rounded-full bg-brand-600 text-white shadow-lg ring-4 ring-white"
+                >
                   <Icon className="h-5 w-5" />
-                </span>
+                </motion.span>
               ) : (
                 <Icon className="h-5 w-5" />
               )}

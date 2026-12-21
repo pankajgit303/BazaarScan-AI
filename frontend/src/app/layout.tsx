@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AppShell } from '@/components/AppShell';
+import { MotionProvider } from '@/components/MotionProvider';
 import { PhoneProvider } from '@/components/PhoneProvider';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 
@@ -26,9 +27,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en-IN">
       <body>
-        <PhoneProvider>
-          <AppShell>{children}</AppShell>
-        </PhoneProvider>
+        <MotionProvider>
+          <PhoneProvider>
+            <AppShell>{children}</AppShell>
+          </PhoneProvider>
+        </MotionProvider>
         <ServiceWorkerRegister />
       </body>
     </html>

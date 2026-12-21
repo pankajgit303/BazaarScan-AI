@@ -2,14 +2,16 @@
 
 /**
  * Profit Dashboard:
- *  - Today's hisaab + lifetime totals (₹)
- *  - 7-day estimated profit bar chart
- *  - Top categories + recent scan history (expandable to mark sold / copy caption)
- *  - One-click "Send Daily Report Now" button to test the daily summary flow
+ *  - Animated KPI stat counters (₹ & %)
+ *  - 7-day estimated profit bar chart with smooth height animations
+ *  - Top categories + recent scan history with hover/tap micro-interactions
+ *  - One-click "Send Daily Report" button
  */
+import { AnimatePresence, motion } from 'framer-motion';
 import { BarChart3, BellRing, Camera, CheckCircle2, RefreshCw, ShoppingBag, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { PhoneGate } from '@/components/PhoneGate';
 import { usePhone } from '@/components/PhoneProvider';
 import { ScanResultCard } from '@/components/ScanResultCard';
@@ -18,13 +20,33 @@ import { api, postJson } from '@/lib/api';
 import { formatINR, formatINRCompact, formatPct, timeAgo, weekday } from '@/lib/format';
 import type { Dashboard, Scan } from '@/lib/types';
 
-function Metric({ label, value, sub, accent = false }: { label: string; value: string; sub?: string; accent?: boolean }) {
+function Metric({
+  label,
+  value,
+  sub,
+  accent = false,
+  index = 0,
+}: {
+  label: string;
+  value: React.ReactNode;
+  sub?: string;
+  accent?: boolean;
+  index?: number;
+}) {
   return (
-    <div className={`card p-4 ${accent ? 'bg-gradient-to-br from-brand-600 to-emerald-700 text-white' : ''}`}>
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ type: 'spring', stiffness: 320, damping: 26, delay: index * 0.06 }}
+      whileHover={{ y: -3, transition: { type: 'spring', stiffness: 400, damping: 25 } }}
+      className={`card p-4 transition-shadow hover:shadow-lg ${
+        accent ? 'bg-gradient-to-br from-brand-600 to-emerald-700 text-white' : ''
+      }`}
+    >
       <p className={`text-xs font-medium ${accent ? 'text-brand-100' : 'text-slate-500'}`}>{label}</p>
       <p className="mt-1 text-2xl font-extrabold tracking-tight">{value}</p>
       {sub && <p className={`mt-1 text-xs ${accent ? 'text-brand-100/90' : 'text-slate-500'}`}>{sub}</p>}
-    </div>
+    </motion.div>
   );
 }
 
@@ -77,7 +99,11 @@ function DashboardBody() {
 
   if (!data?.user || !data.totals) {
     return (
-      <div className="card mx-auto max-w-md p-8 text-center space-y-4">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="card mx-auto max-w-md space-y-4 p-8 text-center"
+      >
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-700">
           <TrendingUp className="h-7 w-7" />
         </span>
@@ -91,7 +117,7 @@ function DashboardBody() {
           </Link>
           <Link href="/simulator" className="btn-secondary">WhatsApp Simulator</Link>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
@@ -99,7 +125,7 @@ function DashboardBody() {
   const maxTrend = Math.max(...trend.map((d) => d.estimatedProfit), 1);
 
   return (
-    <div className="space-y-6 animate-fade-up">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -109,43 +135,71 @@ function DashboardBody() {
           </p>
         </div>
         <div className="flex gap-2">
-          <button onClick={sendReportNow} disabled={sendingReport} className="btn-secondary text-xs">
+          <motion.button
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.96 }}
+            onClick={sendReportNow}
+            disabled={sendingReport}
+            className="btn-secondary text-xs"
+          >
             <BellRing className="h-3.5 w-3.5 text-saffron-500" />
             {sendingReport ? 'Sending…' : 'Send Daily Report'}
-          </button>
-          <button onClick={load} className="btn-ghost text-xs" aria-label="Refresh">
+          </motion.button>
+          <motion.button
+            whileTap={{ scale: 0.92 }}
+            onClick={load}
+            className="btn-ghost text-xs"
+            aria-label="Refresh"
+          >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+          </motion.button>
         </div>
       </div>
 
-      {toast && (
-        <div className="flex items-center gap-2 rounded-xl bg-brand-50 px-4 py-2.5 text-sm font-medium text-brand-800">
-          <CheckCircle2 className="h-4 w-4 shrink-0" /> {toast}
-        </div>
-      )}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="flex items-center gap-2 rounded-xl bg-brand-50 px-4 py-2.5 text-sm font-medium text-brand-800"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0" /> {toast}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* KPI cards */}
+      {/* KPI cards with animated counters */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Metric
+          index={0}
           label="Potential Net Profit"
-          value={formatINRCompact(totals.potentialProfit)}
+          value={<AnimatedNumber value={totals.potentialProfit} format={formatINRCompact} />}
           sub={`From ${totals.buyCount} Buy picks`}
           accent
         />
         <Metric
+          index={1}
           label="Realised Profit"
-          value={formatINRCompact(totals.realisedProfit)}
+          value={<AnimatedNumber value={totals.realisedProfit} format={formatINRCompact} />}
           sub={`${totals.soldCount} sold · ${formatINRCompact(totals.soldRevenue)} rev`}
         />
         <Metric
+          index={2}
           label="Avg. Profit Margin"
-          value={formatPct(totals.avgMarginPct)}
+          value={<AnimatedNumber value={totals.avgMarginPct} format={formatPct} />}
           sub={`${totals.totalScans} total scans`}
         />
         <Metric
+          index={3}
           label="Buy vs. Skip"
-          value={`${totals.buyCount} / ${totals.skipCount}`}
+          value={
+            <>
+              <AnimatedNumber value={totals.buyCount} format={(n) => String(Math.round(n))} />
+              {' / '}
+              <AnimatedNumber value={totals.skipCount} format={(n) => String(Math.round(n))} />
+            </>
+          }
           sub="Smart filtering saves capital"
         />
       </div>
@@ -160,18 +214,20 @@ function DashboardBody() {
             <span className="text-xs text-slate-400">Buy & Resell picks (₹)</span>
           </div>
           <div className="mt-6 grid h-40 grid-cols-7 items-end gap-2">
-            {trend.map((d) => {
+            {trend.map((d, i) => {
               const pct = Math.max(6, Math.round((d.estimatedProfit / maxTrend) * 100));
               return (
                 <div key={d.date} className="flex h-full flex-col items-center justify-end gap-1.5">
                   <span className="text-[10px] font-semibold text-slate-500">
                     {d.estimatedProfit > 0 ? formatINRCompact(d.estimatedProfit) : ''}
                   </span>
-                  <div
-                    className={`w-full max-w-[36px] rounded-t-lg transition-all ${
-                      d.estimatedProfit > 0 ? 'bg-brand-500' : 'bg-slate-100'
+                  <motion.div
+                    initial={{ height: 0 }}
+                    animate={{ height: `${pct}%` }}
+                    transition={{ type: 'spring', stiffness: 240, damping: 24, delay: i * 0.05 }}
+                    className={`w-full max-w-[36px] rounded-t-lg ${
+                      d.estimatedProfit > 0 ? 'bg-gradient-to-t from-brand-600 to-emerald-400' : 'bg-slate-100'
                     }`}
-                    style={{ height: `${pct}%` }}
                     title={`${d.date}: ${d.scans} scans, ${formatINR(d.estimatedProfit)}`}
                   />
                   <span className="text-[11px] font-medium text-slate-500">{weekday(d.date)}</span>
@@ -201,23 +257,31 @@ function DashboardBody() {
         </div>
       </div>
 
-      {/* Selected scan detail drawer/card */}
-      {selected && phone && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-500 uppercase tracking-wide">Selected Scan Details</h2>
-            <button onClick={() => setSelected(null)} className="btn-ghost text-xs">Close</button>
-          </div>
-          <ScanResultCard
-            scan={selected}
-            phone={phone}
-            onUpdated={(updated) => {
-              setSelected(updated);
-              load();
-            }}
-          />
-        </div>
-      )}
+      {/* Selected scan detail card */}
+      <AnimatePresence>
+        {selected && phone && (
+          <motion.div
+            key={selected.id}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            className="space-y-2"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Selected Scan Details</h2>
+              <button onClick={() => setSelected(null)} className="btn-ghost text-xs">Close</button>
+            </div>
+            <ScanResultCard
+              scan={selected}
+              phone={phone}
+              onUpdated={(updated) => {
+                setSelected(updated);
+                load();
+              }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Recent scans list */}
       <div className="card overflow-hidden">
@@ -227,10 +291,12 @@ function DashboardBody() {
         </div>
         <div className="divide-y divide-slate-100">
           {recentScans.map((s) => (
-            <button
+            <motion.button
               key={s.id}
+              whileHover={{ backgroundColor: 'rgba(248, 250, 252, 1)' }}
+              whileTap={{ scale: 0.995 }}
               onClick={() => s.status === 'COMPLETED' && setSelected(s)}
-              className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition hover:bg-slate-50"
+              className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition"
             >
               {s.imageUrl ? (
                 <img src={s.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
@@ -261,7 +327,7 @@ function DashboardBody() {
                   </p>
                 )}
               </div>
-            </button>
+            </motion.button>
           ))}
         </div>
       </div>
