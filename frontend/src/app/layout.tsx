@@ -1,9 +1,24 @@
 import type { Metadata, Viewport } from 'next';
+import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { AppShell } from '@/components/AppShell';
 import { MotionProvider } from '@/components/MotionProvider';
 import { PhoneProvider } from '@/components/PhoneProvider';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
+import { ThemeProvider } from '@/components/ThemeProvider';
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-sans',
+  display: 'swap',
+});
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  variable: '--font-display',
+  weight: ['600', '700', '800'],
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: { default: 'BazaarScan AI - Profit & Reselling Assistant', template: '%s · BazaarScan AI' },
@@ -25,13 +40,15 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN">
+    <html lang="en-IN" className={`${inter.variable} ${plusJakarta.variable}`} suppressHydrationWarning>
       <body>
-        <MotionProvider>
-          <PhoneProvider>
-            <AppShell>{children}</AppShell>
-          </PhoneProvider>
-        </MotionProvider>
+        <ThemeProvider>
+          <MotionProvider>
+            <PhoneProvider>
+              <AppShell>{children}</AppShell>
+            </PhoneProvider>
+          </MotionProvider>
+        </ThemeProvider>
         <ServiceWorkerRegister />
       </body>
     </html>

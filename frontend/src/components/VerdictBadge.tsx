@@ -13,8 +13,10 @@ export function VerdictBadge({ value, size = 'sm' }: { value: Recommendation | n
       initial={{ opacity: 0, scale: 0.65 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ type: 'spring', stiffness: 420, damping: 20 }}
-      className={`inline-flex items-center gap-1.5 rounded-full font-bold ${base} ${
-        buy ? 'bg-brand-100 text-brand-800 ring-1 ring-brand-300/60' : 'bg-red-100 text-red-700 ring-1 ring-red-300/60'
+      className={`inline-flex items-center gap-1.5 rounded-full font-bold tracking-wide ${base} ${
+        buy
+          ? 'bg-emerald-100 text-emerald-800 shadow-[0_0_14px_rgba(16,185,129,0.28)] ring-1 ring-emerald-400/50 dark:bg-emerald-500/20 dark:text-emerald-300 dark:ring-emerald-400/40'
+          : 'bg-rose-100 text-rose-700 ring-1 ring-rose-300/70 dark:bg-rose-500/20 dark:text-rose-300 dark:ring-rose-400/40'
       }`}
     >
       {buy ? (

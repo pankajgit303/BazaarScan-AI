@@ -14,7 +14,7 @@ export function PhoneGate({ children, title = 'Link your WhatsApp number' }: { c
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  if (!ready) return <div className="card h-48 animate-pulse" />;
+  if (!ready) return <div className="skeleton mx-auto h-52 max-w-md rounded-3xl" />;
   if (phone) return <>{children}</>;
 
   const submit = (e: React.FormEvent) => {
@@ -29,7 +29,7 @@ export function PhoneGate({ children, title = 'Link your WhatsApp number' }: { c
 
   return (
     <div className="mx-auto max-w-md animate-fade-up">
-      <form onSubmit={submit} className="card space-y-5 p-6">
+      <form onSubmit={submit} className="card space-y-5 rounded-3xl p-6">
         <div className="flex items-center gap-3">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-wa-green/15 text-wa-teal">
             <MessageCircle className="h-6 w-6" />
@@ -42,7 +42,7 @@ export function PhoneGate({ children, title = 'Link your WhatsApp number' }: { c
 
         <div>
           <label htmlFor="phone" className="label">WhatsApp number</label>
-          <div className="flex rounded-xl ring-1 ring-inset ring-slate-200 focus-within:ring-2 focus-within:ring-brand-500">
+          <div className="flex rounded-xl bg-white ring-1 ring-inset ring-slate-200 focus-within:ring-2 focus-within:ring-brand-500 dark:bg-slate-800/90 dark:ring-slate-700">
             <span className="flex items-center gap-1.5 pl-3.5 pr-2 text-sm font-semibold text-slate-500">
               <Phone className="h-3.5 w-3.5 text-brand-600" /> +91
             </span>

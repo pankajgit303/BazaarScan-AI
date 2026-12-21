@@ -36,16 +36,21 @@ function Stat({
   format: (n: number) => string;
   tone?: 'default' | 'good' | 'bad';
 }) {
-  const color = tone === 'good' ? 'text-brand-700' : tone === 'bad' ? 'text-red-600' : 'text-slate-900';
+  const color =
+    tone === 'good'
+      ? 'text-brand-700 dark:text-brand-400'
+      : tone === 'bad'
+        ? 'text-rose-600 dark:text-rose-400'
+        : 'text-slate-900 dark:text-white';
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-      className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200/50"
+      className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200/60 dark:bg-slate-800/70 dark:ring-white/10"
     >
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className={`mt-0.5 text-lg font-bold ${color}`}>
+      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
+      <p className={`tabular-nums mt-0.5 text-lg font-extrabold ${color}`}>
         <AnimatedNumber value={value} format={format} />
       </p>
     </motion.div>
@@ -149,7 +154,7 @@ export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: 
       initial={{ opacity: 0, y: 20, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: 'spring', stiffness: 280, damping: 24 }}
-      className="card overflow-hidden"
+      className="card overflow-hidden rounded-3xl shadow-card hover:shadow-card-hover"
     >
       <div className="flex gap-4 p-4">
         {scan.imageUrl && (
@@ -196,7 +201,7 @@ export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: 
         </div>
 
         {/* Multilingual Caption Switcher + 9:16 Status Card Download */}
-        <div className="rounded-xl bg-slate-50 p-3 space-y-2.5">
+        <div className="rounded-2xl bg-slate-50 p-3.5 space-y-2.5 ring-1 ring-slate-200/50 dark:bg-slate-800/60 dark:ring-white/10">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-sm font-semibold">
               <Megaphone className="h-4 w-4 text-saffron-500" /> Ready-to-post caption
@@ -241,8 +246,8 @@ export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: 
             ))}
           </div>
 
-          <p className="whitespace-pre-wrap text-sm text-slate-700">{activeCaptionBody}</p>
-          <p className="text-xs font-medium text-brand-700">{scan.hashtags.join(' ')}</p>
+          <p className="whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{activeCaptionBody}</p>
+          <p className="text-xs font-medium text-brand-700 dark:text-brand-400">{scan.hashtags.join(' ')}</p>
         </div>
 
         {scan.comboStrategy && (
@@ -281,7 +286,7 @@ export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: 
             )}
           </motion.div>
         ) : (
-          <div className="space-y-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200/60">
+          <div className="space-y-2 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200/60 dark:bg-slate-800/60 dark:ring-white/10">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-600">Payment Mode</span>
               <div className="inline-flex rounded-lg bg-slate-200/80 p-0.5 text-xs font-semibold">

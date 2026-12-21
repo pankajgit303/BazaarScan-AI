@@ -40,13 +40,23 @@ function Metric({
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 320, damping: 26, delay: index * 0.06 }}
       whileHover={{ y: -3, transition: { type: 'spring', stiffness: 400, damping: 25 } }}
-      className={`card p-4 transition-shadow hover:shadow-lg ${
-        accent ? 'bg-gradient-to-br from-brand-600 to-emerald-700 text-white' : ''
+      className={`rounded-2xl p-[1px] shadow-sm transition-shadow hover:shadow-md ${
+        accent
+          ? 'bg-gradient-to-br from-brand-400 via-brand-600 to-emerald-800'
+          : 'bg-gradient-to-br from-slate-200/80 via-slate-100 to-slate-200/60 dark:from-slate-700/80 dark:via-slate-800 dark:to-slate-700/50'
       }`}
     >
-      <p className={`text-xs font-medium ${accent ? 'text-brand-100' : 'text-slate-500'}`}>{label}</p>
-      <p className="mt-1 text-2xl font-extrabold tracking-tight">{value}</p>
-      {sub && <p className={`mt-1 text-xs ${accent ? 'text-brand-100/90' : 'text-slate-500'}`}>{sub}</p>}
+      <div
+        className={`h-full rounded-[15px] p-4 ${
+          accent
+            ? 'bg-gradient-to-br from-brand-600 to-emerald-800 text-white'
+            : 'bg-white dark:bg-slate-900'
+        }`}
+      >
+        <p className={`text-xs font-medium ${accent ? 'text-brand-100' : 'text-slate-500 dark:text-slate-400'}`}>{label}</p>
+        <p className="tabular-nums mt-1 text-2xl font-extrabold tracking-tight">{value}</p>
+        {sub && <p className={`mt-1 text-xs ${accent ? 'text-brand-100/90' : 'text-slate-500 dark:text-slate-400'}`}>{sub}</p>}
+      </div>
     </motion.div>
   );
 }
@@ -90,10 +100,17 @@ function DashboardBody() {
 
   if (loading && !data) {
     return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[1, 2, 3, 4].map((n) => (
-          <div key={n} className="card h-28 animate-pulse" />
-        ))}
+      <div className="space-y-6">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <div key={n} className="skeleton h-28 rounded-2xl" />
+          ))}
+        </div>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="skeleton h-56 rounded-2xl lg:col-span-2" />
+          <div className="skeleton h-56 rounded-2xl" />
+        </div>
+        <div className="skeleton h-64 rounded-2xl" />
       </div>
     );
   }
@@ -295,19 +312,18 @@ function DashboardBody() {
       </AnimatePresence>
 
       {/* Recent scans list */}
-      <div className="card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <div className="card overflow-hidden rounded-3xl">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
           <h2 className="font-bold">Recent Scans</h2>
           <span className="text-xs text-slate-400">Tap any item for caption & sold toggle</span>
         </div>
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {recentScans.map((s) => (
             <motion.button
               key={s.id}
-              whileHover={{ backgroundColor: 'rgba(248, 250, 252, 1)' }}
-              whileTap={{ scale: 0.995 }}
+              whileTap={{ scale: 0.99 }}
               onClick={() => s.status === 'COMPLETED' && setSelected(s)}
-              className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition"
+              className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
             >
               {s.imageUrl ? (
                 <img src={s.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
@@ -318,7 +334,7 @@ function DashboardBody() {
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <p className="truncate font-semibold text-slate-900">
+                  <p className="truncate font-semibold text-slate-900 dark:text-slate-100">
                     {s.productName ?? (s.status === 'FAILED' ? 'Scan failed' : 'Analysing…')}
                   </p>
                   {s.isSold && s.paymentStatus === 'UDHAAR' && (
@@ -330,14 +346,14 @@ function DashboardBody() {
                     <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">SOLD</span>
                   )}
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="tabular-nums text-xs text-slate-500 dark:text-slate-400">
                   Cost {formatINR(s.costPrice)} → Sell {formatINR(s.suggestedPrice)} · {timeAgo(s.createdAt)}
                 </p>
               </div>
               <div className="text-right">
                 <VerdictBadge value={s.recommendation} />
                 {s.netProfit !== null && (
-                  <p className={`mt-1 text-xs font-bold ${s.netProfit > 0 ? 'text-brand-700' : 'text-red-600'}`}>
+                  <p className={`tabular-nums mt-1 text-xs font-bold ${s.netProfit > 0 ? 'text-brand-700 dark:text-brand-400' : 'text-rose-600 dark:text-rose-400'}`}>
                     {s.netProfit > 0 ? '+' : ''}
                     {formatINR(s.netProfit)} ({formatPct(s.marginPct)})
                   </p>

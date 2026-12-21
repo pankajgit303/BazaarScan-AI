@@ -358,14 +358,22 @@ function ScannerBody() {
             </div>
 
             <div className="flex items-center justify-center gap-3 py-1 text-center">
-              <Loader2 className="h-5 w-5 animate-spin text-brand-600" />
+              <Loader2 className="h-5 w-5 animate-spin text-brand-600 dark:text-brand-400" />
               <div className="text-left">
-                <p className="text-sm font-bold text-slate-900">Scanning with Gemini Vision…</p>
-                <p className="text-xs text-slate-500">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">Scanning with Gemini Vision…</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {sseConnected ? 'Live stream connected · result arrives instantly' : 'Checking fabric, quality & ₹ margin'}
                 </p>
               </div>
             </div>
+
+            {/* Shimmer skeleton preview of incoming profit KPIs */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="skeleton h-16 rounded-2xl" />
+              ))}
+            </div>
+            <div className="skeleton h-20 rounded-2xl" />
           </motion.div>
         )}
 
