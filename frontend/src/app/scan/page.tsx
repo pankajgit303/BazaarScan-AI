@@ -3,12 +3,12 @@
 /**
  * Mobile-First PWA Web Scanner:
  *  - Live rear-camera capture (or photo upload fallback)
- *  - Cost price input (₹) with quick preset chips
- *  - Animated glowing emerald AI laser scan-line sweeping over the product photo while analyzing
- *  - Spring transitions when the result card arrives
+ *  - Cost price input (₹) with quick preset chips + hands-free Web Speech API Voice Input
+ *  - Real-time SSE updates (instant result arrival without aggressive polling)
+ *  - Glowing emerald AI laser scan-line sweeping over the product photo while analyzing
  */
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Camera, ImagePlus, Loader2, RotateCcw, Sparkles } from 'lucide-react';
+import { Camera, ImagePlus, Loader2, Mic, MicOff, RotateCcw, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CameraCapture } from '@/components/CameraCapture';
 import { PhoneGate } from '@/components/PhoneGate';
@@ -17,8 +17,20 @@ import { ScanResultCard } from '@/components/ScanResultCard';
 import { api } from '@/lib/api';
 import { compressImage } from '@/lib/image';
 import type { Scan } from '@/lib/types';
+import { useRealtimeEvents } from '@/lib/useEvents';
 
 const QUICK_COSTS = [250, 450, 650, 950, 1500];
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  start: () => void;
+  stop: () => void;
+  onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+}
 
 function ScannerBody() {
   const { phone } = usePhone();
@@ -29,9 +41,18 @@ function ScannerBody() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [costPrice, setCostPrice] = useState('450');
+  const [listening, setListening] = useState(false);
+  const [voiceHint, setVoiceHint] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [scan, setScan] = useState<Scan | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Instant SSE updates when the worker finishes analysing this scan
+  const { connected: sseConnected } = useRealtimeEvents(phone, {
+    onScanUpdated: (updated) => {
+      setScan((prev) => (prev && prev.id === updated.id ? updated : prev));
+    },
+  });
 
   // Clean up object URL on unmount / change
   useEffect(() => {
@@ -44,19 +65,54 @@ function ScannerBody() {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  // Poll while the scan is queued or processing
+  // Fallback polling only if SSE isn't connected
   useEffect(() => {
-    if (!scan || (scan.status !== 'QUEUED' && scan.status !== 'PROCESSING')) return;
+    if (sseConnected || !scan || (scan.status !== 'QUEUED' && scan.status !== 'PROCESSING')) return;
     const timer = setInterval(async () => {
       try {
         const res = await api<{ scan: Scan }>(`/scans/${scan.id}`);
         setScan(res.scan);
       } catch {
-        // transient network hiccup - keep polling
+        // ignore transient hiccup
       }
-    }, 1500);
+    }, 3000);
     return () => clearInterval(timer);
-  }, [scan]);
+  }, [scan, sseConnected]);
+
+  const startVoiceInput = () => {
+    const win = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecognitionLike;
+      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceHint('Voice input is not supported in this browser (try Chrome on Android/Desktop).');
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = 'en-IN';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    setListening(true);
+    setVoiceHint('Listening… say "Cost 450"');
+
+    rec.onresult = (ev) => {
+      const transcript = ev.results[0]?.[0]?.transcript ?? '';
+      const match = transcript.replace(/,/g, '').match(/(\d+(?:\.\d{1,2})?)/);
+      if (match?.[1]) {
+        setCostPrice(match[1]);
+        setVoiceHint(`Heard "${transcript}" → ₹${match[1]}`);
+      } else {
+        setVoiceHint(`Heard "${transcript}" — please say a number like "Cost 450"`);
+      }
+    };
+    rec.onerror = () => {
+      setListening(false);
+      setVoiceHint('Could not hear clearly. Tap mic to try again.');
+    };
+    rec.onend = () => setListening(false);
+    rec.start();
+  };
 
   const handleFile = (f: File) => {
     setFile(f);
@@ -104,7 +160,7 @@ function ScannerBody() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-extrabold">Live Product Scanner</h1>
-          <p className="text-sm text-slate-500">Snap a product & enter your cost price in ₹</p>
+          <p className="text-sm text-slate-500">Snap a product & speak or type your cost price in ₹</p>
         </div>
         {(file || scan) && (
           <motion.button whileTap={{ scale: 0.95 }} onClick={reset} className="btn-ghost text-xs">
@@ -114,7 +170,6 @@ function ScannerBody() {
       </div>
 
       <AnimatePresence mode="wait">
-        {/* Step 1: Capture / Upload + Cost Input */}
         {!scan && (
           <motion.div
             key="capture-form"
@@ -180,23 +235,42 @@ function ScannerBody() {
               </div>
             )}
 
-            {/* Cost price form */}
+            {/* Cost price + Hands-free Voice Input */}
             <form onSubmit={submit} className="space-y-3">
               <div>
                 <label htmlFor="costPrice" className="label">Your Cost Price (INR)</label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-base font-semibold text-slate-400">
-                    ₹
-                  </span>
-                  <input
-                    id="costPrice"
-                    inputMode="decimal"
-                    placeholder="450"
-                    className="input pl-8 text-lg font-semibold"
-                    value={costPrice}
-                    onChange={(e) => setCostPrice(e.target.value.replace(/[^\d.]/g, ''))}
-                  />
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-base font-semibold text-slate-400">
+                      ₹
+                    </span>
+                    <input
+                      id="costPrice"
+                      inputMode="decimal"
+                      placeholder="450"
+                      className="input pl-8 text-lg font-semibold"
+                      value={costPrice}
+                      onChange={(e) => setCostPrice(e.target.value.replace(/[^\d.]/g, ''))}
+                    />
+                  </div>
+                  <motion.button
+                    whileTap={{ scale: 0.93 }}
+                    type="button"
+                    onClick={startVoiceInput}
+                    disabled={listening}
+                    className={`btn px-3.5 ${
+                      listening
+                        ? 'animate-pulse bg-red-500 text-white'
+                        : 'bg-brand-50 text-brand-700 ring-1 ring-brand-200 hover:bg-brand-100'
+                    }`}
+                    title='Speak cost price (e.g. "Cost 450")'
+                    aria-label="Speak cost price"
+                  >
+                    {listening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                  </motion.button>
                 </div>
+                {voiceHint && <p className="mt-1.5 text-xs font-medium text-brand-700">{voiceHint}</p>}
+
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {QUICK_COSTS.map((c) => (
                     <motion.button
@@ -232,7 +306,7 @@ function ScannerBody() {
           </motion.div>
         )}
 
-        {/* Step 2: Glowing Emerald AI Laser Scan-Line over product photo */}
+        {/* Glowing Emerald AI Laser Scan-Line */}
         {isAnalyzing && (
           <motion.div
             key="analyzing"
@@ -240,7 +314,7 @@ function ScannerBody() {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 300, damping: 26 }}
-            className="card overflow-hidden p-4 space-y-4"
+            className="card space-y-4 overflow-hidden p-4"
           >
             <div className="relative overflow-hidden rounded-xl bg-slate-950">
               {(preview || scan.imageUrl) && (
@@ -251,14 +325,12 @@ function ScannerBody() {
                 />
               )}
 
-              {/* Subtle emerald HUD tint & corner reticles */}
               <div className="pointer-events-none absolute inset-0 bg-emerald-950/20" />
               <div className="pointer-events-none absolute left-3 top-3 h-6 w-6 rounded-tl-lg border-l-2 border-t-2 border-emerald-400" />
               <div className="pointer-events-none absolute right-3 top-3 h-6 w-6 rounded-tr-lg border-r-2 border-t-2 border-emerald-400" />
               <div className="pointer-events-none absolute bottom-3 left-3 h-6 w-6 rounded-bl-lg border-b-2 border-l-2 border-emerald-400" />
               <div className="pointer-events-none absolute bottom-3 right-3 h-6 w-6 rounded-br-lg border-b-2 border-r-2 border-emerald-400" />
 
-              {/* Sweeping emerald laser line */}
               {!prefersReduced && (
                 <motion.div
                   aria-hidden="true"
@@ -274,13 +346,14 @@ function ScannerBody() {
               <Loader2 className="h-5 w-5 animate-spin text-brand-600" />
               <div className="text-left">
                 <p className="text-sm font-bold text-slate-900">Scanning with Gemini Vision…</p>
-                <p className="text-xs text-slate-500">Checking fabric, quality & calculating your ₹ margin</p>
+                <p className="text-xs text-slate-500">
+                  {sseConnected ? 'Live stream connected · result arrives instantly' : 'Checking fabric, quality & ₹ margin'}
+                </p>
               </div>
             </div>
           </motion.div>
         )}
 
-        {/* Step 3a: Failed */}
         {scan && scan.status === 'FAILED' && (
           <motion.div
             key="failed"
@@ -294,7 +367,6 @@ function ScannerBody() {
           </motion.div>
         )}
 
-        {/* Step 3b: Completed Result Card */}
         {scan && scan.status === 'COMPLETED' && phone && (
           <motion.div key={`result-${scan.id}`}>
             <ScanResultCard scan={scan} phone={phone} onUpdated={setScan} />

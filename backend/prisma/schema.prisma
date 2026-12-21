@@ -29,6 +29,19 @@ enum Recommendation {
   SKIP
 }
 
+enum PaymentStatus {
+  PAID
+  UDHAAR
+}
+
+enum BroadcastStatus {
+  QUEUED
+  SENDING
+  COMPLETED
+  READY_LINKS
+  FAILED
+}
+
 enum MessageDirection {
   INBOUND
   OUTBOUND
@@ -51,9 +64,11 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  scans    Scan[]
-  messages Message[]
-  reports  DailyReport[]
+  scans      Scan[]
+  messages   Message[]
+  reports    DailyReport[]
+  customers  Customer[]
+  broadcasts Broadcast[]
 
   @@map("users")
 }
@@ -91,25 +106,61 @@ model Scan {
   reasoning       String?
   verdictReasons  String[]        @default([])
 
-  // --- Marketing ---
+  // --- Multilingual marketing ---
   marketingCaption String?
+  captionHindi     String?
+  captionBengali   String?
   hashtags         String[] @default([])
   comboStrategy    String?
 
-  // --- Sales tracking ---
-  isSold    Boolean   @default(false)
-  soldPrice Decimal?  @db.Decimal(12, 2)
-  soldAt    DateTime?
+  // --- Sales & Udhaar (credit) tracking ---
+  isSold        Boolean       @default(false)
+  soldPrice     Decimal?      @db.Decimal(12, 2)
+  soldAt        DateTime?
+  paymentStatus PaymentStatus @default(PAID)
+  customerName  String?
 
   error       String?
   createdAt   DateTime  @default(now())
   completedAt DateTime?
 
-  messages Message[]
+  messages   Message[]
+  broadcasts Broadcast[]
 
   @@index([userId, createdAt])
   @@index([status])
   @@map("scans")
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String
+  tag       String   @default("Retail")
+  createdAt DateTime @default(now())
+
+  @@unique([userId, phone])
+  @@index([userId, tag])
+  @@map("customers")
+}
+
+model Broadcast {
+  id             String          @id @default(cuid())
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scanId         String?
+  scan           Scan?           @relation(fields: [scanId], references: [id], onDelete: SetNull)
+  message        String          @db.Text
+  recipientCount Int
+  sentCount      Int             @default(0)
+  status         BroadcastStatus @default(QUEUED)
+  createdAt      DateTime        @default(now())
+  completedAt    DateTime?
+
+  @@index([userId, createdAt])
+  @@map("broadcasts")
 }
 
 model Message {

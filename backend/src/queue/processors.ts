@@ -3,6 +3,7 @@
  */
 import type { Job } from 'bullmq';
 import { env, features } from '../config/env';
+import { publishUserEvent } from '../lib/events';
 import { logger } from '../lib/logger';
 import { round2, toNumber } from '../lib/money';
 import { prisma } from '../lib/prisma';
@@ -13,9 +14,10 @@ import { analyzeProduct } from '../services/gemini.service';
 import { handleInbound } from '../services/message.service';
 import { computeProfitPlan } from '../services/profit.engine';
 import { runDailyReports } from '../services/report.service';
-import { downloadMedia, markAsRead } from '../services/whatsapp.service';
-import { normalizePhone } from '../utils/phone';
-import type { AnalysisJobData, InboundJobData, ReportJobData } from './queues';
+import { serializeBroadcast, serializeScan } from '../services/scan.service';
+import { downloadMedia, markAsRead, sendText } from '../services/whatsapp.service';
+import { maskPhone, normalizePhone } from '../utils/phone';
+import type { AnalysisJobData, BroadcastJobData, InboundJobData, ReportJobData } from './queues';
 
 const isFinalAttempt = (job: Job): boolean => job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
 
@@ -30,7 +32,6 @@ export async function processInbound(job: Job<InboundJobData>): Promise<void> {
   void markAsRead(message.id);
 
   if (message.type === 'image' && message.image) {
-    // Idempotency: a retried job must not create a second scan.
     const existing = await prisma.scan.findUnique({ where: { waMessageId: message.id } });
     if (existing) return;
 
@@ -53,11 +54,10 @@ export async function processInbound(job: Job<InboundJobData>): Promise<void> {
     return;
   }
 
-  // Stickers, audio, location… -> friendly help.
   await handleInbound({ channel: 'WHATSAPP', phone, name: contactName, text: '', externalId: message.id });
 }
 
-/** 2) Gemini vision + profit engine -> persist -> reply. */
+/** 2) Gemini vision + profit engine -> persist -> emit SSE -> reply. */
 export async function processAnalysis(job: Job<AnalysisJobData>): Promise<void> {
   const scan = await prisma.scan.findUnique({ where: { id: job.data.scanId }, include: { user: true } });
   if (!scan) {
@@ -66,7 +66,9 @@ export async function processAnalysis(job: Job<AnalysisJobData>): Promise<void> 
   }
   if (scan.status === 'COMPLETED') return;
 
-  await prisma.scan.update({ where: { id: scan.id }, data: { status: 'PROCESSING' } });
+  const processing = await prisma.scan.update({ where: { id: scan.id }, data: { status: 'PROCESSING' } });
+  publishUserEvent(scan.user.phone, 'scan.updated', serializeScan(processing));
+
   const costPrice = toNumber(scan.costPrice);
 
   try {
@@ -78,7 +80,7 @@ export async function processAnalysis(job: Job<AnalysisJobData>): Promise<void> 
     });
     const plan = computeProfitPlan(costPrice, analysis, { minMarginPct: env.MIN_MARGIN_PCT, minProfit: env.MIN_PROFIT_INR });
 
-    await prisma.scan.update({
+    const completed = await prisma.scan.update({
       where: { id: scan.id },
       data: {
         status: 'COMPLETED',
@@ -102,11 +104,14 @@ export async function processAnalysis(job: Job<AnalysisJobData>): Promise<void> 
         reasoning: analysis.reasoning,
         verdictReasons: plan.verdictReasons,
         marketingCaption: analysis.marketingCaption,
+        captionHindi: analysis.marketingCaptionHindi || null,
+        captionBengali: analysis.marketingCaptionBengali || null,
         hashtags: analysis.hashtags,
         comboStrategy: analysis.comboStrategy,
       },
     });
 
+    publishUserEvent(scan.user.phone, 'scan.updated', serializeScan(completed));
     await deliver({ user: scan.user, channel: scan.source, body: formatScanResult(analysis, plan), scanId: scan.id });
     logger.info(
       { scanId: scan.id, source: scan.source, verdict: plan.recommendation, margin: plan.marginPct, model },
@@ -116,7 +121,8 @@ export async function processAnalysis(job: Job<AnalysisJobData>): Promise<void> 
     const message = (err as Error).message;
     logger.error({ scanId: scan.id, attempt: job.attemptsMade + 1, err: message }, 'Scan analysis failed');
     if (isFinalAttempt(job)) {
-      await prisma.scan.update({ where: { id: scan.id }, data: { status: 'FAILED', error: message.slice(0, 500) } });
+      const failed = await prisma.scan.update({ where: { id: scan.id }, data: { status: 'FAILED', error: message.slice(0, 500) } });
+      publishUserEvent(scan.user.phone, 'scan.updated', serializeScan(failed));
       await deliver({ user: scan.user, channel: scan.source, body: formatFailed(), scanId: scan.id }).catch(() => undefined);
     }
     throw err;
@@ -127,4 +133,39 @@ export async function processAnalysis(job: Job<AnalysisJobData>): Promise<void> 
 export async function processReports(job: Job<ReportJobData>): Promise<{ sent: number; skipped: number; failed: number }> {
   logger.info({ trigger: job.data.trigger, whatsapp: features.whatsappEnabled }, 'Running daily profit reports');
   return runDailyReports({ force: job.data.force });
+}
+
+/** 4) Rate-limited WhatsApp Cloud API broadcast campaign. */
+export async function processBroadcast(job: Job<BroadcastJobData>): Promise<{ sent: number; failed: number }> {
+  const { broadcastId, userPhone, recipients, message } = job.data;
+
+  await prisma.broadcast.update({ where: { id: broadcastId }, data: { status: 'SENDING' } }).catch(() => undefined);
+
+  let sent = 0;
+  let failed = 0;
+
+  for (const r of recipients) {
+    try {
+      await sendText(r.phone, message);
+      sent += 1;
+      // Gentle pacing to respect Meta Cloud API per-number messaging limits
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    } catch (err) {
+      failed += 1;
+      logger.warn({ broadcastId, to: maskPhone(r.phone), err: (err as Error).message }, 'Broadcast recipient failed');
+    }
+  }
+
+  const updated = await prisma.broadcast.update({
+    where: { id: broadcastId },
+    data: {
+      sentCount: sent,
+      status: sent > 0 || recipients.length === 0 ? 'COMPLETED' : 'FAILED',
+      completedAt: new Date(),
+    },
+  });
+
+  publishUserEvent(userPhone, 'broadcast.updated', serializeBroadcast(updated));
+  logger.info({ broadcastId, sent, failed, total: recipients.length }, 'Broadcast campaign finished');
+  return { sent, failed };
 }

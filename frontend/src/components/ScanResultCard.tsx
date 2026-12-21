@@ -2,13 +2,27 @@
 
 import confetti from 'canvas-confetti';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, Copy, Gift, Megaphone, Share2, ShoppingBag, Sparkles, Tag } from 'lucide-react';
+import {
+  Check,
+  Clock,
+  Copy,
+  Download,
+  Gift,
+  Megaphone,
+  Share2,
+  ShoppingBag,
+  Sparkles,
+  Tag,
+} from 'lucide-react';
 import { useState } from 'react';
-import { postJson } from '@/lib/api';
-import { formatINR, formatPct } from '@/lib/format';
-import type { Scan } from '@/lib/types';
+import { api, postJson } from '@/lib/api';
+import { formatINR, formatPct, formatPhone } from '@/lib/format';
+import { downloadStatusCard } from '@/lib/statusCard';
+import type { PaymentStatus, Scan } from '@/lib/types';
 import { AnimatedNumber } from './AnimatedNumber';
 import { VerdictBadge } from './VerdictBadge';
+
+type CaptionLang = 'en' | 'hi' | 'bn';
 
 function Stat({
   label,
@@ -37,28 +51,51 @@ function Stat({
   );
 }
 
-/** Full AI result: identification, animated profit plan, spring verdict, caption, combo idea, mark-as-sold with confetti. */
+/** Full AI result: identification, animated profit plan, multilingual captions, 9:16 Status Card download, and Paid/Udhaar Mark Sold. */
 export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: string; onUpdated?: (s: Scan) => void }) {
   const prefersReduced = useReducedMotion();
+  const [lang, setLang] = useState<CaptionLang>('en');
   const [copied, setCopied] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [soldPrice, setSoldPrice] = useState(String(scan.suggestedPrice ?? ''));
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('PAID');
+  const [customerName, setCustomerName] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const caption = [scan.marketingCaption, scan.hashtags.join(' ')].filter(Boolean).join('\n\n');
+  const activeCaptionBody =
+    lang === 'hi'
+      ? scan.captionHindi || scan.marketingCaption
+      : lang === 'bn'
+        ? scan.captionBengali || scan.marketingCaption
+        : scan.marketingCaption;
+
+  const fullCaption = [activeCaptionBody, scan.hashtags.join(' ')].filter(Boolean).join('\n\n');
   const profitTone = (scan.netProfit ?? 0) > 0 ? 'good' : 'bad';
 
   const copy = async () => {
-    await navigator.clipboard.writeText(caption);
+    await navigator.clipboard.writeText(fullCaption);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
 
   const share = async () => {
     if (navigator.share) {
-      await navigator.share({ text: caption }).catch(() => undefined);
+      await navigator.share({ text: fullCaption }).catch(() => undefined);
     } else {
-      window.open(`https://wa.me/?text=${encodeURIComponent(caption)}`, '_blank', 'noopener');
+      window.open(`https://wa.me/?text=${encodeURIComponent(fullCaption)}`, '_blank', 'noopener');
+    }
+  };
+
+  const handleDownloadCard = async () => {
+    setDownloading(true);
+    setError(null);
+    try {
+      await downloadStatusCard(scan, formatPhone(phone));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -66,7 +103,12 @@ export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: 
     setSaving(true);
     setError(null);
     try {
-      const res = await postJson<{ scan: Scan }>(`/scans/${scan.id}/sold`, { phone, soldPrice: Number(soldPrice) });
+      const res = await postJson<{ scan: Scan }>(`/scans/${scan.id}/sold`, {
+        phone,
+        soldPrice: Number(soldPrice),
+        paymentStatus,
+        customerName: paymentStatus === 'UDHAAR' ? customerName.trim() || undefined : undefined,
+      });
       if (!prefersReduced) {
         confetti({
           particleCount: 55,
@@ -76,6 +118,23 @@ export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: 
           disableForReducedMotion: true,
         });
       }
+      onUpdated?.(res.scan);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const settleUdhaar = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await api<{ scan: Scan }>(`/scans/${scan.id}/payment`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, paymentStatus: 'PAID' }),
+      });
       onUpdated?.(res.scan);
     } catch (e) {
       setError((e as Error).message);
@@ -135,22 +194,54 @@ export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: 
           {scan.reasoning && <p className="mt-2 text-xs opacity-80">{scan.reasoning}</p>}
         </div>
 
-        <div className="rounded-xl bg-slate-50 p-3">
-          <div className="flex items-center justify-between">
+        {/* Multilingual Caption Switcher + 9:16 Status Card Download */}
+        <div className="rounded-xl bg-slate-50 p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-sm font-semibold">
               <Megaphone className="h-4 w-4 text-saffron-500" /> Ready-to-post caption
             </p>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
               <motion.button whileTap={{ scale: 0.94 }} onClick={copy} className="btn-ghost px-2 py-1 text-xs">
                 {copied ? <Check className="h-3.5 w-3.5 text-brand-600" /> : <Copy className="h-3.5 w-3.5" />} {copied ? 'Copied' : 'Copy'}
               </motion.button>
               <motion.button whileTap={{ scale: 0.94 }} onClick={share} className="btn-ghost px-2 py-1 text-xs">
                 <Share2 className="h-3.5 w-3.5" /> Share
               </motion.button>
+              <motion.button
+                whileTap={{ scale: 0.94 }}
+                onClick={handleDownloadCard}
+                disabled={downloading}
+                className="btn bg-emerald-600 px-2.5 py-1 text-xs text-white hover:bg-emerald-700"
+              >
+                <Download className="h-3.5 w-3.5" /> {downloading ? 'Rendering…' : 'Status Card'}
+              </motion.button>
             </div>
           </div>
-          <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{scan.marketingCaption}</p>
-          <p className="mt-2 text-xs font-medium text-brand-700">{scan.hashtags.join(' ')}</p>
+
+          {/* Language tabs */}
+          <div className="flex gap-1.5">
+            {(
+              [
+                ['en', 'English'],
+                ['hi', 'Hindi'],
+                ['bn', 'বাংলা'],
+              ] as const
+            ).map(([code, label]) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setLang(code)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                  lang === code ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <p className="whitespace-pre-wrap text-sm text-slate-700">{activeCaptionBody}</p>
+          <p className="text-xs font-medium text-brand-700">{scan.hashtags.join(' ')}</p>
         </div>
 
         {scan.comboStrategy && (
@@ -162,37 +253,94 @@ export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: 
           </div>
         )}
 
+        {/* Mark Sold + Paid / Udhaar Toggle */}
         {scan.isSold ? (
-          <motion.p
-            initial={{ scale: 0.92, opacity: 0 }}
+          <motion.div
+            initial={{ scale: 0.94, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 360, damping: 22 }}
-            className="flex items-center gap-2 rounded-xl bg-brand-600 p-3 text-sm font-semibold text-white"
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 text-sm font-semibold text-white ${
+              scan.paymentStatus === 'UDHAAR' ? 'bg-amber-600' : 'bg-brand-600'
+            }`}
           >
-            <ShoppingBag className="h-4 w-4" /> Sold for {formatINR(scan.soldPrice)} · Profit{' '}
-            {formatINR((scan.soldPrice ?? 0) - scan.costPrice)}
-          </motion.p>
+            <span className="flex items-center gap-2">
+              {scan.paymentStatus === 'UDHAAR' ? <Clock className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
+              {scan.paymentStatus === 'UDHAAR'
+                ? `Udhaar Pending: ${formatINR(scan.soldPrice)}${scan.customerName ? ` (${scan.customerName})` : ''}`
+                : `Sold for ${formatINR(scan.soldPrice)} · Profit ${formatINR((scan.soldPrice ?? 0) - scan.costPrice)}`}
+            </span>
+            {scan.paymentStatus === 'UDHAAR' && (
+              <button
+                onClick={settleUdhaar}
+                disabled={saving}
+                className="rounded-lg bg-white/20 px-3 py-1 text-xs font-bold text-white hover:bg-white/30"
+              >
+                {saving ? 'Updating…' : 'Mark Paid'}
+              </button>
+            )}
+          </motion.div>
         ) : (
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">₹</span>
-              <input
-                inputMode="decimal"
-                className="input pl-7"
-                value={soldPrice}
-                onChange={(e) => setSoldPrice(e.target.value.replace(/[^\d.]/g, ''))}
-                aria-label="Sold price"
-              />
+          <div className="space-y-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200/60">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-600">Payment Mode</span>
+              <div className="inline-flex rounded-lg bg-slate-200/80 p-0.5 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setPaymentStatus('PAID')}
+                  className={`rounded-md px-2.5 py-1 transition ${
+                    paymentStatus === 'PAID' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600'
+                  }`}
+                >
+                  Paid
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentStatus('UDHAAR')}
+                  className={`rounded-md px-2.5 py-1 transition ${
+                    paymentStatus === 'UDHAAR' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600'
+                  }`}
+                >
+                  Udhaar (Pending)
+                </button>
+              </div>
             </div>
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={markSold}
-              disabled={saving || !Number(soldPrice)}
-              className="btn-secondary whitespace-nowrap"
-            >
-              <ShoppingBag className="h-4 w-4" /> {saving ? 'Saving…' : 'Mark sold'}
-            </motion.button>
+
+            {paymentStatus === 'UDHAAR' && (
+              <input
+                type="text"
+                placeholder="Customer name for Udhaar book (optional)"
+                className="input text-xs"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+              />
+            )}
+
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">₹</span>
+                <input
+                  inputMode="decimal"
+                  className="input pl-7"
+                  value={soldPrice}
+                  onChange={(e) => setSoldPrice(e.target.value.replace(/[^\d.]/g, ''))}
+                  aria-label="Sold price"
+                />
+              </div>
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.96 }}
+                onClick={markSold}
+                disabled={saving || !Number(soldPrice)}
+                className={`btn whitespace-nowrap ${
+                  paymentStatus === 'UDHAAR'
+                    ? 'bg-amber-500 text-white hover:bg-amber-600'
+                    : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <ShoppingBag className="h-4 w-4" />{' '}
+                {saving ? 'Saving…' : paymentStatus === 'UDHAAR' ? 'Save Udhaar' : 'Mark sold'}
+              </motion.button>
+            </div>
           </div>
         )}
         {error && <p className="text-sm text-red-600">{error}</p>}

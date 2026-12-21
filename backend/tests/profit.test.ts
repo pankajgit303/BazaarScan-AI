@@ -57,6 +57,8 @@ describe('mockAnalysis', () => {
     const b = mockAnalysis({ imageBase64: 'abc123', mimeType: 'image/jpeg', costPrice: 450 });
     expect(a).toEqual(b);
     expect(a.recommendedSellingPrice).toBeGreaterThan(450);
+    expect(a.marketingCaptionHindi.length).toBeGreaterThan(10);
+    expect(a.marketingCaptionBengali.length).toBeGreaterThan(10);
     expect(a.hashtags.every((h) => h.startsWith('#'))).toBe(true);
   });
 });

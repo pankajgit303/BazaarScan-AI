@@ -1,12 +1,14 @@
 /**
- * Outbound delivery: every reply is persisted (so the Simulator & dashboard can show it)
- * and - when appropriate - pushed through the WhatsApp Cloud API.
+ * Outbound delivery: every reply is persisted (so the Simulator & dashboard can show it),
+ * pushed to live SSE subscribers, and - when appropriate - sent through WhatsApp Cloud API.
  */
 import type { Channel, User } from '@prisma/client';
 import { features } from '../config/env';
+import { publishUserEvent } from '../lib/events';
 import { logger } from '../lib/logger';
 import { prisma } from '../lib/prisma';
 import { maskPhone } from '../utils/phone';
+import { serializeMessage } from './scan.service';
 import { sendText } from './whatsapp.service';
 
 const SERVICE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -22,9 +24,11 @@ export interface DeliverInput {
 }
 
 export async function deliver({ user, channel, body, scanId }: DeliverInput): Promise<void> {
-  await prisma.message.create({
+  const saved = await prisma.message.create({
     data: { userId: user.id, direction: 'OUTBOUND', channel, body, scanId },
   });
+
+  publishUserEvent(user.phone, 'message.created', serializeMessage(saved));
 
   // Simulator messages never leave the system.
   if (channel === 'SIMULATOR' || !features.whatsappEnabled) return;

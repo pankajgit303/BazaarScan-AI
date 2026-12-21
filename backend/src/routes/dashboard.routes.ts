@@ -1,7 +1,7 @@
 /**
  * Profit Dashboard API.
  *
- *  GET /api/dashboard/:phone -> lifetime totals, today, 7-day trend, top categories, recent scans
+ *  GET /api/dashboard/:phone -> lifetime totals (incl. pending Udhaar), today, 7-day trend, top categories, recent scans
  */
 import { Router } from 'express';
 import { asyncHandler, HttpError } from '../lib/http';
@@ -35,7 +35,10 @@ dashboardRouter.get(
         _count: true,
         _sum: { suggestedPrice: true, netProfit: true },
       }),
-      prisma.scan.findMany({ where: { userId: user.id, isSold: true }, select: { soldPrice: true, costPrice: true } }),
+      prisma.scan.findMany({
+        where: { userId: user.id, isSold: true },
+        select: { soldPrice: true, costPrice: true, paymentStatus: true },
+      }),
       prisma.scan.groupBy({
         by: ['category'],
         where: { userId: user.id, status: 'COMPLETED', category: { not: null } },
@@ -67,6 +70,8 @@ dashboardRouter.get(
 
     const soldRevenue = soldScans.reduce((s, x) => s + toNumber(x.soldPrice), 0);
     const realisedProfit = soldScans.reduce((s, x) => s + toNumber(x.soldPrice) - toNumber(x.costPrice), 0);
+    const udhaarScans = soldScans.filter((x) => x.paymentStatus === 'UDHAAR');
+    const pendingUdhaar = udhaarScans.reduce((s, x) => s + toNumber(x.soldPrice), 0);
 
     res.json({
       user: { phone: user.phone, name: user.name, memberSince: user.createdAt, reportOptIn: user.reportOptIn },
@@ -81,6 +86,8 @@ dashboardRouter.get(
         soldCount: soldScans.length,
         soldRevenue: round2(soldRevenue),
         realisedProfit: round2(realisedProfit),
+        udhaarCount: udhaarScans.length,
+        pendingUdhaar: round2(pendingUdhaar),
       },
       today,
       trend,

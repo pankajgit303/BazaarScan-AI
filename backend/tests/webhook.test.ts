@@ -10,6 +10,7 @@ vi.mock('../src/queue/queues', () => ({
   enqueueInboundMessage: (...args: unknown[]) => enqueueInboundMessage(...args),
   enqueueScanAnalysis: vi.fn(),
   enqueueDailyReports: vi.fn(),
+  enqueueBroadcast: vi.fn(),
   getQueueStats: vi.fn().mockResolvedValue({}),
 }));
 

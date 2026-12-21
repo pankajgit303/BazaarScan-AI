@@ -6,7 +6,7 @@ import { Worker } from 'bullmq';
 import { env } from '../config/env';
 import { logger } from '../lib/logger';
 import { createRedisConnection } from '../lib/redis';
-import { processAnalysis, processInbound, processReports } from './processors';
+import { processAnalysis, processBroadcast, processInbound, processReports } from './processors';
 import { QUEUE_NAMES, scheduleDailyReports } from './queues';
 
 const prefix = 'bazaarscan';
@@ -22,13 +22,18 @@ export async function startWorkers(): Promise<Worker[]> {
       connection: createRedisConnection('worker-analysis'),
       prefix,
       concurrency: env.WORKER_CONCURRENCY,
-      // Global (cross-worker) Gemini rate limit.
       limiter: { max: env.GEMINI_MAX_RPM, duration: 60_000 },
     }),
     new Worker(QUEUE_NAMES.reports, processReports, {
       connection: createRedisConnection('worker-reports'),
       prefix,
       concurrency: 1,
+    }),
+    new Worker(QUEUE_NAMES.broadcasts, processBroadcast, {
+      connection: createRedisConnection('worker-broadcasts'),
+      prefix,
+      concurrency: 1,
+      limiter: { max: 20, duration: 60_000 },
     }),
   ];
 

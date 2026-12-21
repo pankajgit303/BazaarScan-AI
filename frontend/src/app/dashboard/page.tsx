@@ -169,8 +169,8 @@ function DashboardBody() {
         )}
       </AnimatePresence>
 
-      {/* KPI cards with animated counters */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* KPI cards with animated counters (including Pending Udhaar) */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Metric
           index={0}
           label="Potential Net Profit"
@@ -186,12 +186,22 @@ function DashboardBody() {
         />
         <Metric
           index={2}
+          label="Pending Udhaar"
+          value={
+            <span className={totals.pendingUdhaar > 0 ? 'text-amber-600' : ''}>
+              <AnimatedNumber value={totals.pendingUdhaar} format={formatINRCompact} />
+            </span>
+          }
+          sub={totals.udhaarCount > 0 ? `${totals.udhaarCount} credit sale(s) due` : 'All sales settled'}
+        />
+        <Metric
+          index={3}
           label="Avg. Profit Margin"
           value={<AnimatedNumber value={totals.avgMarginPct} format={formatPct} />}
           sub={`${totals.totalScans} total scans`}
         />
         <Metric
-          index={3}
+          index={4}
           label="Buy vs. Skip"
           value={
             <>
@@ -310,7 +320,12 @@ function DashboardBody() {
                   <p className="truncate font-semibold text-slate-900">
                     {s.productName ?? (s.status === 'FAILED' ? 'Scan failed' : 'Analysing…')}
                   </p>
-                  {s.isSold && (
+                  {s.isSold && s.paymentStatus === 'UDHAAR' && (
+                    <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                      UDHAAR{s.customerName ? ` · ${s.customerName}` : ''}
+                    </span>
+                  )}
+                  {s.isSold && s.paymentStatus !== 'UDHAAR' && (
                     <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">SOLD</span>
                   )}
                 </div>

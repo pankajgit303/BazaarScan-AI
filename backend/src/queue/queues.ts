@@ -5,6 +5,7 @@
  *  - whatsapp-inbound : raw Meta webhook messages (media download + routing)
  *  - scan-analysis    : Gemini vision + profit engine (rate-limited)
  *  - daily-reports    : scheduled daily profit summaries
+ *  - broadcasts       : rate-limited WhatsApp Cloud API broadcast campaigns
  */
 import { Queue, type JobsOptions } from 'bullmq';
 import { env } from '../config/env';
@@ -15,6 +16,7 @@ export const QUEUE_NAMES = {
   inbound: 'whatsapp-inbound',
   analysis: 'scan-analysis',
   reports: 'daily-reports',
+  broadcasts: 'broadcasts',
 } as const;
 
 export interface InboundJobData {
@@ -27,6 +29,12 @@ export interface AnalysisJobData {
 export interface ReportJobData {
   force?: boolean;
   trigger: 'cron' | 'manual';
+}
+export interface BroadcastJobData {
+  broadcastId: string;
+  userPhone: string;
+  recipients: Array<{ name: string; phone: string }>;
+  message: string;
 }
 
 const defaultJobOptions: JobsOptions = {
@@ -50,6 +58,7 @@ function getQueue<T>(name: string): Queue<T> {
 export const getInboundQueue = () => getQueue<InboundJobData>(QUEUE_NAMES.inbound);
 export const getAnalysisQueue = () => getQueue<AnalysisJobData>(QUEUE_NAMES.analysis);
 export const getReportQueue = () => getQueue<ReportJobData>(QUEUE_NAMES.reports);
+export const getBroadcastQueue = () => getQueue<BroadcastJobData>(QUEUE_NAMES.broadcasts);
 
 /** jobId = WhatsApp message id => Meta's webhook retries are de-duplicated for free. */
 export async function enqueueInboundMessage(data: InboundJobData): Promise<void> {
@@ -64,6 +73,10 @@ export async function enqueueDailyReports(force = false): Promise<void> {
   await getReportQueue().add('send-daily-reports', { force, trigger: 'manual' });
 }
 
+export async function enqueueBroadcast(data: BroadcastJobData): Promise<void> {
+  await getBroadcastQueue().add('send-broadcast', data, { jobId: `bc-${data.broadcastId}` });
+}
+
 /** Registers (idempotently) the repeatable daily-report cron in Redis. Safe with N workers. */
 export async function scheduleDailyReports(): Promise<void> {
   await getReportQueue().upsertJobScheduler(
@@ -75,7 +88,7 @@ export async function scheduleDailyReports(): Promise<void> {
 
 export async function getQueueStats() {
   const entries = await Promise.all(
-    [getInboundQueue(), getAnalysisQueue(), getReportQueue()].map(async (q) => [
+    [getInboundQueue(), getAnalysisQueue(), getReportQueue(), getBroadcastQueue()].map(async (q) => [
       q.name,
       await q.getJobCounts('waiting', 'active', 'delayed', 'failed'),
     ] as const),

@@ -1,7 +1,7 @@
 /**
- * Users (phone = account) and scans: creation, enqueueing and API serialisation.
+ * Users (phone = account) and scans: creation, enqueueing, Udhaar tracking, and API serialisation.
  */
-import type { Channel, Message, Prisma, Scan, ScanSource, User } from '@prisma/client';
+import type { Broadcast, Channel, Customer, Message, PaymentStatus, Prisma, Scan, ScanSource, User } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { imageUrl } from '../lib/storage';
 import { toNumber, toNumberOrNull } from '../lib/money';
@@ -79,6 +79,8 @@ export function serializeScan(scan: Scan) {
     reasoning: scan.reasoning,
     verdictReasons: scan.verdictReasons,
     marketingCaption: scan.marketingCaption,
+    captionHindi: scan.captionHindi,
+    captionBengali: scan.captionBengali,
     hashtags: scan.hashtags,
     comboStrategy: scan.comboStrategy,
     aiModel: scan.aiModel,
@@ -86,6 +88,8 @@ export function serializeScan(scan: Scan) {
     isSold: scan.isSold,
     soldPrice: toNumberOrNull(scan.soldPrice),
     soldAt: scan.soldAt,
+    paymentStatus: scan.paymentStatus,
+    customerName: scan.customerName,
     error: scan.error,
     createdAt: scan.createdAt,
     completedAt: scan.completedAt,
@@ -106,11 +110,52 @@ export function serializeMessage(m: Message) {
   };
 }
 
-/** Marks a scan sold and returns realised profit. */
-export async function markScanSold(scanId: string, soldPrice: number): Promise<{ scan: Scan; profit: number }> {
+export function serializeCustomer(c: Customer) {
+  return {
+    id: c.id,
+    name: c.name,
+    phone: c.phone,
+    tag: c.tag,
+    createdAt: c.createdAt,
+  };
+}
+
+export function serializeBroadcast(b: Broadcast) {
+  return {
+    id: b.id,
+    scanId: b.scanId,
+    message: b.message,
+    recipientCount: b.recipientCount,
+    sentCount: b.sentCount,
+    status: b.status,
+    createdAt: b.createdAt,
+    completedAt: b.completedAt,
+  };
+}
+
+/** Marks a scan sold (Paid or Udhaar credit) and returns realised profit. */
+export async function markScanSold(
+  scanId: string,
+  soldPrice: number,
+  opts: { paymentStatus?: PaymentStatus; customerName?: string | null } = {},
+): Promise<{ scan: Scan; profit: number }> {
   const scan = await prisma.scan.update({
     where: { id: scanId },
-    data: { isSold: true, soldPrice, soldAt: new Date() } satisfies Prisma.ScanUpdateInput,
+    data: {
+      isSold: true,
+      soldPrice,
+      soldAt: new Date(),
+      paymentStatus: opts.paymentStatus ?? 'PAID',
+      customerName: opts.customerName?.trim() || null,
+    } satisfies Prisma.ScanUpdateInput,
   });
   return { scan, profit: soldPrice - toNumber(scan.costPrice) };
+}
+
+/** Updates payment status (e.g. settling an Udhaar credit sale to PAID). */
+export async function updateScanPaymentStatus(scanId: string, paymentStatus: PaymentStatus): Promise<Scan> {
+  return prisma.scan.update({
+    where: { id: scanId },
+    data: { paymentStatus },
+  });
 }

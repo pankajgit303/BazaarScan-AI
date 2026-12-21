@@ -1,13 +1,8 @@
 /**
  * Inbound conversation router - identical logic for real WhatsApp and the Simulator.
- *
- *   photo + "Cost: 450"  -> create scan, enqueue AI analysis, send "scanning…" ack
- *   photo without cost   -> ask for cost price
- *   "REPORT" / "hisaab"  -> today's profit summary
- *   "SOLD 749"           -> mark the latest unsold scan as sold
- *   anything else        -> help menu
  */
 import type { Channel, ScanSource } from '@prisma/client';
+import { publishUserEvent } from '../lib/events';
 import { prisma } from '../lib/prisma';
 import { deleteImage } from '../lib/storage';
 import { parseCostPrice } from '../utils/parseCost';
@@ -21,7 +16,7 @@ import {
   formatSold,
 } from './formatter';
 import { getDailySummary } from './report.service';
-import { createScanAndEnqueue, markScanSold, upsertUserByPhone } from './scan.service';
+import { createScanAndEnqueue, markScanSold, serializeMessage, upsertUserByPhone } from './scan.service';
 
 export interface InboundMessage {
   channel: Extract<Channel, 'WHATSAPP' | 'SIMULATOR'>;
@@ -38,7 +33,7 @@ const SOLD_RE = /^\s*sold\s*[:-]?\s*(?:₹|rs\.?)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i;
 export async function handleInbound(msg: InboundMessage) {
   const user = await upsertUserByPhone(msg.phone, { name: msg.name, channel: msg.channel, inbound: true });
 
-  await prisma.message.create({
+  const savedInbound = await prisma.message.create({
     data: {
       userId: user.id,
       direction: 'INBOUND',
@@ -49,9 +44,10 @@ export async function handleInbound(msg: InboundMessage) {
     },
   });
 
+  publishUserEvent(user.phone, 'message.created', serializeMessage(savedInbound));
+
   const reply = (body: string, scanId?: string) => deliver({ user, channel: msg.channel, body, scanId });
 
-  // ---- Photo flow ----
   if (msg.image) {
     const cost = parseCostPrice(msg.text);
     if (cost === null) {
@@ -73,14 +69,12 @@ export async function handleInbound(msg: InboundMessage) {
 
   const text = msg.text?.trim() ?? '';
 
-  // ---- REPORT ----
   if (REPORT_RE.test(text)) {
     const summary = await getDailySummary(user.id);
     await reply(formatDailySummary(summary, "📊 *Today's Hisaab*"));
     return user;
   }
 
-  // ---- SOLD <price> ----
   const sold = text.match(SOLD_RE);
   if (sold) {
     const soldPrice = Number.parseFloat(sold[1].replace(/,/g, ''));
@@ -97,12 +91,10 @@ export async function handleInbound(msg: InboundMessage) {
     return user;
   }
 
-  // ---- Fallback: help ----
   await reply(formatHelp(user.name));
   return user;
 }
 
-/** Used when a photo arrives but could not be stored. */
 export async function discardImage(filename?: string) {
   await deleteImage(filename);
 }

@@ -11,7 +11,10 @@ import { env, features } from './config/env';
 import { errorHandler, notFoundHandler } from './lib/http';
 import { logger } from './lib/logger';
 import { uploadDir } from './lib/storage';
+import { broadcastsRouter } from './routes/broadcasts.routes';
+import { customersRouter } from './routes/customers.routes';
 import { dashboardRouter } from './routes/dashboard.routes';
+import { eventsRouter } from './routes/events.routes';
 import { healthRouter } from './routes/health.routes';
 import { reportsRouter } from './routes/reports.routes';
 import { scansRouter } from './routes/scans.routes';
@@ -67,6 +70,9 @@ export function createApp() {
   app.use('/api/scans', scansRouter);
   app.use('/api/dashboard', dashboardRouter);
   app.use('/api/reports', reportsRouter);
+  app.use('/api/customers', customersRouter);
+  app.use('/api/broadcasts', broadcastsRouter);
+  app.use('/api/events', eventsRouter);
 
   app.get(['/', '/api'], (_req, res) => {
     res.json({

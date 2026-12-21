@@ -1,11 +1,10 @@
 /**
  * Google Gemini Vision integration (@google/genai).
  *
- * Gemini does what it's good at - seeing the product, judging material/quality,
- * estimating the Indian resale price and writing marketing copy - and returns
- * strictly-typed JSON (responseSchema). All profit maths happens in profit.engine.ts.
- *
- * Without GEMINI_API_KEY a deterministic mock is used so the full flow can be demoed.
+ * Gemini identifies the product, judges material/quality, estimates Indian resale
+ * pricing, and writes high-converting sales captions in English, Hindi (Hinglish),
+ * and Bengali in a single structured JSON response.
+ * All profit maths happens deterministically in profit.engine.ts.
  */
 import { GoogleGenAI, Type, type Schema } from '@google/genai';
 import { createHash } from 'node:crypto';
@@ -27,6 +26,8 @@ export const aiAnalysisSchema = z.object({
   demandLevel: z.enum(['Low', 'Medium', 'High']).catch('Medium'),
   reasoning: z.string(),
   marketingCaption: z.string(),
+  marketingCaptionHindi: z.string().default(''),
+  marketingCaptionBengali: z.string().default(''),
   hashtags: z.array(z.string()).catch([]),
   comboStrategy: z.string(),
   confidence: z.coerce.number().min(0).max(1).catch(0.5),
@@ -59,7 +60,9 @@ const responseSchema: Schema = {
     recommendedSellingPrice: { type: Type.NUMBER, description: 'Realistic selling price in INR' },
     demandLevel: { type: Type.STRING, enum: ['Low', 'Medium', 'High'] },
     reasoning: { type: Type.STRING, description: '1-2 sentences explaining the price and quality judgement' },
-    marketingCaption: { type: Type.STRING, description: 'WhatsApp Status / Instagram caption without hashtags' },
+    marketingCaption: { type: Type.STRING, description: 'Short, catchy English WhatsApp Status / Instagram sales caption without hashtags' },
+    marketingCaptionHindi: { type: Type.STRING, description: 'Short, catchy Hindi/Hinglish WhatsApp sales caption without hashtags' },
+    marketingCaptionBengali: { type: Type.STRING, description: 'Short, catchy Bengali (বাংলা) WhatsApp sales caption without hashtags' },
     hashtags: { type: Type.ARRAY, items: { type: Type.STRING } },
     comboStrategy: { type: Type.STRING, description: 'One concrete combo / upsell / discount idea with ₹ numbers' },
     confidence: { type: Type.NUMBER, description: '0..1 confidence that the product was identified correctly' },
@@ -67,12 +70,14 @@ const responseSchema: Schema = {
   required: [
     'productName', 'category', 'material', 'quality', 'qualityScore', 'estimatedMarketPriceLow',
     'estimatedMarketPriceHigh', 'recommendedSellingPrice', 'demandLevel', 'reasoning',
-    'marketingCaption', 'hashtags', 'comboStrategy', 'confidence',
+    'marketingCaption', 'marketingCaptionHindi', 'marketingCaptionBengali',
+    'hashtags', 'comboStrategy', 'confidence',
   ],
   propertyOrdering: [
     'productName', 'category', 'material', 'quality', 'qualityScore', 'estimatedMarketPriceLow',
     'estimatedMarketPriceHigh', 'recommendedSellingPrice', 'demandLevel', 'reasoning',
-    'marketingCaption', 'hashtags', 'comboStrategy', 'confidence',
+    'marketingCaption', 'marketingCaptionHindi', 'marketingCaptionBengali',
+    'hashtags', 'comboStrategy', 'confidence',
   ],
 };
 
@@ -90,8 +95,9 @@ Rules:
 - recommendedSellingPrice: the price this item will realistically SELL for in India (INR) - base it on the
   product, quality and market, NOT just cost + markup. It may be below cost if the item is overpriced.
 - estimatedMarketPriceLow / High: typical retail range for similar items in India.
-- marketingCaption: 2-4 short catchy lines (Hinglish welcome, emojis allowed) for WhatsApp Status / Instagram.
-  Mention the selling price as ₹<price>. Do NOT include hashtags in the caption.
+- marketingCaption: 2-3 short, high-converting lines in clean English for WhatsApp Status / Instagram. Mention ₹<price>. No hashtags.
+- marketingCaptionHindi: 2-3 short, catchy lines in natural Hindi/Hinglish (e.g. "Sirf ₹<price> mein! Limited stock, abhi WhatsApp karein"). No hashtags.
+- marketingCaptionBengali: 2-3 short, catchy lines in natural Bengali script (বাংলা) mentioning ₹<price> for Kolkata/West Bengal buyers. No hashtags.
 - hashtags: 8-12 relevant hashtags, each starting with #.
 - comboStrategy: ONE concrete, actionable combo / upsell / bundle discount idea with ₹ numbers.
 - If the photo is not a sellable physical product or is too unclear, set confidence below 0.2 and explain in reasoning.`;
@@ -183,7 +189,9 @@ export function mockAnalysis({ imageBase64, costPrice }: AnalyzeInput): AiAnalys
     recommendedSellingPrice: selling,
     demandLevel: demand,
     reasoning: `[Demo mode - add GEMINI_API_KEY for real vision] ${quality} quality ${item.material.toLowerCase()} with ${demand.toLowerCase()} demand in local and online markets.`,
-    marketingCaption: `✨ New Arrival Alert! ✨\n${item.productName} - ${item.material}, ${quality.toLowerCase()} finish 💯\nSirf ₹${selling} mein! Limited stock, DM / WhatsApp now 📲`,
+    marketingCaption: `✨ New Arrival Alert! ✨\n${item.productName} — ${item.material}, ${quality.toLowerCase()} finish 💯\nOnly ₹${selling}! Limited pieces available — WhatsApp now to book 📲`,
+    marketingCaptionHindi: `✨ Naya Stock Aa Gaya Hai! ✨\n${item.productName} (${item.material}) — ${quality} quality 💯\nSirf ₹${selling} mein! Limited stock, book karne ke liye abhi WhatsApp karein 📲`,
+    marketingCaptionBengali: `✨ নতুন কালেকশন চলে এসেছে! ✨\n${item.productName} (${item.material}) — দারুণ কোয়ালিটি 💯\nমাত্র ₹${selling} টাকায়! স্টক সীমিত, অর্ডার করতে এখনই WhatsApp করুন 📲`,
     hashtags: [`#${item.tag}`, '#newarrival', '#shoplocal', '#vocalforlocal', '#resellersindia', '#bestprice', '#whatsappshopping', '#instashop'],
     comboStrategy: item.combo.replace('{combo}', String(combo)),
     confidence: 0.75,

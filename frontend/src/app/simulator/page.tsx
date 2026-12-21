@@ -17,6 +17,7 @@ import { api } from '@/lib/api';
 import { clockTime, formatPhone } from '@/lib/format';
 import { compressImage } from '@/lib/image';
 import type { ChatMessage } from '@/lib/types';
+import { useRealtimeEvents } from '@/lib/useEvents';
 
 const QUICK_CMDS = ['HELP', 'REPORT', 'SOLD 749'];
 
@@ -43,12 +44,20 @@ function SimulatorBody() {
     }
   }, [phone]);
 
-  // Initial load + 2s polling so async worker replies appear live
+  // Real-time SSE stream for instant incoming AI replies (no aggressive polling)
+  const { connected: sseConnected } = useRealtimeEvents(phone, {
+    onMessageCreated: (msg) => {
+      setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+    },
+  });
+
+  // Initial load + gentle fallback poll only if SSE disconnects
   useEffect(() => {
     fetchMessages();
-    const id = setInterval(fetchMessages, 2000);
+    if (sseConnected) return;
+    const id = setInterval(fetchMessages, 4000);
     return () => clearInterval(id);
-  }, [fetchMessages]);
+  }, [fetchMessages, sseConnected]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });

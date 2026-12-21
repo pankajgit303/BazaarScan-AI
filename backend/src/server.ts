@@ -5,6 +5,7 @@
 import type { Worker } from 'bullmq';
 import { createApp } from './app';
 import { env, features } from './config/env';
+import { closeEventBus } from './lib/events';
 import { logger } from './lib/logger';
 import { prisma } from './lib/prisma';
 import { closeRedis } from './lib/redis';
@@ -38,6 +39,7 @@ async function main() {
     server.close();
     await stopWorkers(workers).catch(() => undefined);
     await closeQueues().catch(() => undefined);
+    await closeEventBus();
     await closeRedis();
     await prisma.$disconnect();
     clearTimeout(force);

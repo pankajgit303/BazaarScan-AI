@@ -2,6 +2,8 @@
 
 export type ScanStatus = 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
 export type Recommendation = 'BUY_AND_RESELL' | 'SKIP';
+export type PaymentStatus = 'PAID' | 'UDHAAR';
+export type BroadcastStatus = 'QUEUED' | 'SENDING' | 'COMPLETED' | 'READY_LINKS' | 'FAILED';
 
 export interface Scan {
   id: string;
@@ -24,6 +26,8 @@ export interface Scan {
   reasoning: string | null;
   verdictReasons: string[];
   marketingCaption: string | null;
+  captionHindi: string | null;
+  captionBengali: string | null;
   hashtags: string[];
   comboStrategy: string | null;
   aiModel: string | null;
@@ -31,6 +35,8 @@ export interface Scan {
   isSold: boolean;
   soldPrice: number | null;
   soldAt: string | null;
+  paymentStatus: PaymentStatus;
+  customerName: string | null;
   error: string | null;
   createdAt: string;
   completedAt: string | null;
@@ -44,6 +50,33 @@ export interface ChatMessage {
   imageUrl: string | null;
   scanId: string | null;
   createdAt: string;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string;
+  tag: string;
+  createdAt: string;
+}
+
+export interface Broadcast {
+  id: string;
+  scanId: string | null;
+  message: string;
+  recipientCount: number;
+  sentCount: number;
+  status: BroadcastStatus;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface BroadcastLink {
+  customerId: string;
+  name: string;
+  phone: string;
+  tag: string;
+  waUrl: string;
 }
 
 export interface DailySummary {
@@ -73,6 +106,8 @@ export interface Dashboard {
     soldCount: number;
     soldRevenue: number;
     realisedProfit: number;
+    udhaarCount: number;
+    pendingUdhaar: number;
   } | null;
   today: DailySummary | null;
   trend: { date: string; scans: number; estimatedProfit: number }[];
