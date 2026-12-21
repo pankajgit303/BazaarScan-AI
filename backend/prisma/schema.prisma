@@ -1,0 +1,149 @@
+// BazaarScan AI - database schema
+// The WhatsApp phone number (E.164 digits, e.g. 919876543210) is the account identity.
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ScanSource {
+  WHATSAPP
+  SIMULATOR
+  WEB
+}
+
+enum ScanStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum Recommendation {
+  BUY_AND_RESELL
+  SKIP
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum Channel {
+  WHATSAPP
+  SIMULATOR
+  WEB
+}
+
+model User {
+  id            String    @id @default(cuid())
+  phone         String    @unique
+  name          String?
+  reportOptIn   Boolean   @default(true)
+  lastChannel   Channel   @default(WHATSAPP)
+  /// Last inbound WhatsApp message - free-form replies are allowed only within 24h of this.
+  lastInboundAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  scans    Scan[]
+  messages Message[]
+  reports  DailyReport[]
+
+  @@map("users")
+}
+
+model Scan {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source      ScanSource
+  status      ScanStatus @default(QUEUED)
+  costPrice   Decimal    @db.Decimal(12, 2)
+  imagePath   String
+  mimeType    String
+  /// WhatsApp message id - guarantees idempotency against Meta webhook retries.
+  waMessageId String?    @unique
+
+  // --- AI identification ---
+  productName  String?
+  category     String?
+  material     String?
+  quality      String?
+  qualityScore Int?
+  demandLevel  String?
+  aiModel      String?
+  aiConfidence Float?
+  rawAnalysis  Json?
+
+  // --- Profit engine output ---
+  marketPriceLow  Decimal?        @db.Decimal(12, 2)
+  marketPriceHigh Decimal?        @db.Decimal(12, 2)
+  suggestedPrice  Decimal?        @db.Decimal(12, 2)
+  netProfit       Decimal?        @db.Decimal(12, 2)
+  marginPct       Decimal?        @db.Decimal(6, 2)
+  recommendation  Recommendation?
+  reasoning       String?
+  verdictReasons  String[]        @default([])
+
+  // --- Marketing ---
+  marketingCaption String?
+  hashtags         String[] @default([])
+  comboStrategy    String?
+
+  // --- Sales tracking ---
+  isSold    Boolean   @default(false)
+  soldPrice Decimal?  @db.Decimal(12, 2)
+  soldAt    DateTime?
+
+  error       String?
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  messages Message[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("scans")
+}
+
+model Message {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  direction   MessageDirection
+  channel     Channel
+  body        String           @db.Text
+  imagePath   String?
+  scanId      String?
+  scan        Scan?            @relation(fields: [scanId], references: [id], onDelete: SetNull)
+  waMessageId String?
+  createdAt   DateTime         @default(now())
+
+  @@index([userId, createdAt])
+  @@map("messages")
+}
+
+model DailyReport {
+  id               String    @id @default(cuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reportDate       DateTime  @db.Date
+  totalScans       Int
+  buyCount         Int
+  estimatedRevenue Decimal   @db.Decimal(14, 2)
+  estimatedProfit  Decimal   @db.Decimal(14, 2)
+  soldCount        Int
+  realisedRevenue  Decimal   @db.Decimal(14, 2)
+  realisedProfit   Decimal   @db.Decimal(14, 2)
+  sentAt           DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@unique([userId, reportDate])
+  @@map("daily_reports")
+}
