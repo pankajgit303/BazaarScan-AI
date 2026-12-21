@@ -1,6 +1,6 @@
 'use client';
 
-import { MessageCircle, ShieldCheck } from 'lucide-react';
+import { MessageCircle, Phone, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { formatPhone, normalizePhone } from '@/lib/format';
 import { usePhone } from './PhoneProvider';
@@ -43,7 +43,9 @@ export function PhoneGate({ children, title = 'Link your WhatsApp number' }: { c
         <div>
           <label htmlFor="phone" className="label">WhatsApp number</label>
           <div className="flex rounded-xl ring-1 ring-inset ring-slate-200 focus-within:ring-2 focus-within:ring-brand-500">
-            <span className="flex items-center pl-3.5 pr-2 text-slate-500">🇮🇳 +91</span>
+            <span className="flex items-center gap-1.5 pl-3.5 pr-2 text-sm font-semibold text-slate-500">
+              <Phone className="h-3.5 w-3.5 text-brand-600" /> +91
+            </span>
             <input
               id="phone"
               inputMode="tel"

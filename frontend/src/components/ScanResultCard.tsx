@@ -8,6 +8,7 @@ import {
   Copy,
   Download,
   Gift,
+  IndianRupee,
   Megaphone,
   Share2,
   ShoppingBag,
@@ -317,7 +318,9 @@ export function ScanResultCard({ scan, phone, onUpdated }: { scan: Scan; phone: 
 
             <div className="flex gap-2">
               <div className="relative flex-1">
-                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">₹</span>
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+                  <IndianRupee className="h-3.5 w-3.5" />
+                </span>
                 <input
                   inputMode="decimal"
                   className="input pl-7"

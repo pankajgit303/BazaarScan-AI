@@ -18,9 +18,9 @@ import {
   Trash2,
   Upload,
   UserPlus,
-  Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { EmptyBuyersIllustration } from '@/components/EmptyIllustrations';
 import { PhoneGate } from '@/components/PhoneGate';
 import { usePhone } from '@/components/PhoneProvider';
 import { api, postJson } from '@/lib/api';
@@ -311,9 +311,10 @@ function CustomersBody() {
             </div>
 
             {filtered.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-400">
-                <Users className="mx-auto mb-2 h-8 w-8 opacity-40" />
-                No buyers yet. Add your first WhatsApp buyer above or use Bulk CSV Import.
+              <div className="p-8 text-center text-sm text-slate-500">
+                <EmptyBuyersIllustration className="mx-auto mb-2 h-28 w-28" />
+                <p className="font-semibold text-slate-700">No buyers saved yet</p>
+                <p className="mt-1 text-xs text-slate-400">Add your first WhatsApp buyer above or use Bulk CSV Import.</p>
               </div>
             ) : (
               <div className="max-h-96 divide-y divide-slate-100 overflow-y-auto">

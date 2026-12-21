@@ -8,11 +8,12 @@
  *  - Glowing emerald AI laser scan-line sweeping over the product photo while analyzing
  */
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Camera, ImagePlus, Loader2, Mic, MicOff, RotateCcw, Sparkles } from 'lucide-react';
+import { Camera, ImagePlus, IndianRupee, Loader2, Mic, MicOff, RotateCcw, ScanLine, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CameraCapture } from '@/components/CameraCapture';
 import { PhoneGate } from '@/components/PhoneGate';
 import { usePhone } from '@/components/PhoneProvider';
+import { SampleProductPicker } from '@/components/SampleProductPicker';
 import { ScanResultCard } from '@/components/ScanResultCard';
 import { api } from '@/lib/api';
 import { compressImage } from '@/lib/image';
@@ -159,8 +160,10 @@ function ScannerBody() {
     <div className="mx-auto max-w-xl space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-extrabold">Live Product Scanner</h1>
-          <p className="text-sm text-slate-500">Snap a product & speak or type your cost price in ₹</p>
+          <h1 className="flex items-center gap-2 text-xl font-extrabold">
+            <ScanLine className="h-5 w-5 text-brand-600" /> Live Product Scanner
+          </h1>
+          <p className="text-sm text-slate-500">Snap a product, pick a sample, or speak your cost price</p>
         </div>
         {(file || scan) && (
           <motion.button whileTap={{ scale: 0.95 }} onClick={reset} className="btn-ghost text-xs">
@@ -235,14 +238,26 @@ function ScannerBody() {
               </div>
             )}
 
+            {/* Quick-try sample products */}
+            {!preview && !cameraOpen && (
+              <div className="border-t border-slate-100 pt-3">
+                <SampleProductPicker
+                  onSelect={(sampleFile, suggestedCost) => {
+                    handleFile(sampleFile);
+                    setCostPrice(String(suggestedCost));
+                  }}
+                />
+              </div>
+            )}
+
             {/* Cost price + Hands-free Voice Input */}
             <form onSubmit={submit} className="space-y-3">
               <div>
                 <label htmlFor="costPrice" className="label">Your Cost Price (INR)</label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
-                    <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-base font-semibold text-slate-400">
-                      ₹
+                    <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400">
+                      <IndianRupee className="h-4 w-4" />
                     </span>
                     <input
                       id="costPrice"

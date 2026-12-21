@@ -1,8 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#059669"/>
-  <g transform="translate(76 76) scale(0.7)">
-    <path d="M150 196h212l-16 196a28 28 0 0 1-28 26H194a28 28 0 0 1-28-26z" fill="#fff"/>
-    <path d="M206 210v-38a50 50 0 0 1 100 0v38" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
-    <text x="256" y="372" text-anchor="middle" font-family="Arial, sans-serif" font-size="150" font-weight="700" fill="#047857">₹</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="256" y1="90" x2="430" y2="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Full-bleed safe background for Android maskable adaptive icons -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+
+  <g transform="translate(64 64) scale(0.75)">
+    <path d="M116 176V136C116 124.954 124.954 116 136 116H176" stroke="#a7f3d0" stroke-width="24" stroke-linecap="round"/>
+    <path d="M396 176V136C396 124.954 387.046 116 376 116H336" stroke="#a7f3d0" stroke-width="24" stroke-linecap="round"/>
+    <path d="M116 336V376C116 387.046 124.954 396 136 396H176" stroke="#a7f3d0" stroke-width="24" stroke-linecap="round"/>
+    <path d="M396 336V376C396 387.046 387.046 396 376 396H336" stroke="#a7f3d0" stroke-width="24" stroke-linecap="round"/>
+    <path d="M172 172H272L364 264C374.5 274.5 374.5 291.5 364 302L302 364C291.5 374.5 274.5 374.5 264 364L172 272V172Z" fill="#ffffff"/>
+    <circle cx="216" cy="216" r="14" fill="#059669"/>
+    <path d="M244 252H306M244 274H300M256 252C276 252 288 262 288 276C288 292 274 300 252 300L296 336" stroke="#065f46" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="386" cy="126" r="46" fill="url(#gold)"/>
+    <path d="M386 98L394 118L414 126L394 134L386 154L378 134L358 126L378 118L386 98Z" fill="#064e3b"/>
   </g>
 </svg>

@@ -10,8 +10,10 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Camera, CheckCheck, Paperclip, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CameraCapture } from '@/components/CameraCapture';
+import { EmptySimulatorIllustration } from '@/components/EmptyIllustrations';
 import { PhoneGate } from '@/components/PhoneGate';
 import { usePhone } from '@/components/PhoneProvider';
+import { SampleProductPicker } from '@/components/SampleProductPicker';
 import { WhatsAppText } from '@/components/WhatsAppText';
 import { api } from '@/lib/api';
 import { clockTime, formatPhone } from '@/lib/format';
@@ -147,13 +149,25 @@ function SimulatorBody() {
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mx-auto my-6 max-w-sm rounded-xl bg-white/95 p-4 text-center shadow-sm"
+            className="mx-auto my-4 max-w-md space-y-3 rounded-2xl bg-white/95 p-4 text-center shadow-sm"
           >
-            <p className="font-bold text-slate-800">Try the live WhatsApp flow</p>
-            <p className="mt-1 text-xs text-slate-600">
-              Tap the camera or clip icon below to attach a product photo, keep caption{' '}
-              <code className="rounded bg-slate-100 px-1 py-0.5 font-semibold">Cost: 450</code>, and hit send!
-            </p>
+            <EmptySimulatorIllustration className="mx-auto h-24 w-24" />
+            <div>
+              <p className="font-bold text-slate-800">Try the live WhatsApp flow</p>
+              <p className="mt-1 text-xs text-slate-600">
+                Pick a sample product below or attach your own photo with caption{' '}
+                <code className="rounded bg-slate-100 px-1 py-0.5 font-semibold">Cost: 450</code>.
+              </p>
+            </div>
+            <div className="text-left">
+              <SampleProductPicker
+                compact
+                onSelect={(sampleFile, suggestedCost) => {
+                  setFile(sampleFile);
+                  setText(`Cost: ${suggestedCost}`);
+                }}
+              />
+            </div>
           </motion.div>
         )}
 

@@ -8,10 +8,11 @@
  *  - One-click "Send Daily Report" button
  */
 import { AnimatePresence, motion } from 'framer-motion';
-import { BarChart3, BellRing, Camera, CheckCircle2, RefreshCw, ShoppingBag, TrendingUp } from 'lucide-react';
+import { BarChart3, BellRing, Camera, CheckCircle2, RefreshCw, ShoppingBag, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatedNumber } from '@/components/AnimatedNumber';
+import { EmptyDashboardIllustration } from '@/components/EmptyIllustrations';
 import { PhoneGate } from '@/components/PhoneGate';
 import { usePhone } from '@/components/PhoneProvider';
 import { ScanResultCard } from '@/components/ScanResultCard';
@@ -104,9 +105,7 @@ function DashboardBody() {
         animate={{ opacity: 1, y: 0 }}
         className="card mx-auto max-w-md space-y-4 p-8 text-center"
       >
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-700">
-          <TrendingUp className="h-7 w-7" />
-        </span>
+        <EmptyDashboardIllustration className="mx-auto h-36 w-36" />
         <h2 className="text-lg font-bold">No scans yet for this number</h2>
         <p className="text-sm text-slate-500">
           Scan your first product via the Live Scanner or WhatsApp Simulator to see your profit dashboard.
@@ -129,7 +128,9 @@ function DashboardBody() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold">Profit Dashboard</h1>
+          <h1 className="flex items-center gap-2 text-xl font-extrabold">
+            <Wallet className="h-5 w-5 text-brand-600" /> Profit Dashboard
+          </h1>
           <p className="text-sm text-slate-500">
             Today: {today?.totalScans ?? 0} scans · {formatINR(today?.estimatedProfit ?? 0)} est. profit
           </p>

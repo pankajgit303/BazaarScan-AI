@@ -1,7 +1,8 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { Camera, Home, LayoutDashboard, LogOut, MessageCircle, Users } from 'lucide-react';
+import { Home, LayoutDashboard, LogOut, MessageCircle, ScanLine, Users } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { formatPhone } from '@/lib/format';
@@ -10,7 +11,7 @@ import { usePhone } from './PhoneProvider';
 const NAV = [
   { href: '/', label: 'Home', desktop: 'Home', icon: Home },
   { href: '/simulator', label: 'WhatsApp', desktop: 'Simulator', icon: MessageCircle },
-  { href: '/scan', label: 'Scan', desktop: 'Scan', icon: Camera },
+  { href: '/scan', label: 'Scan', desktop: 'Scan', icon: ScanLine },
   { href: '/customers', label: 'Buyers', desktop: 'CRM & Broadcast', icon: Users },
   { href: '/dashboard', label: 'Profit', desktop: 'Dashboard', icon: LayoutDashboard },
 ];
@@ -18,7 +19,9 @@ const NAV = [
 export function Logo() {
   return (
     <Link href="/" className="flex items-center gap-2">
-      <motion.img whileHover={{ rotate: -6, scale: 1.06 }} src="/icon.svg" alt="" className="h-8 w-8 rounded-lg" />
+      <motion.span whileHover={{ rotate: -6, scale: 1.06 }} className="inline-flex">
+        <Image src="/icon.svg" alt="BazaarScan AI" width={32} height={32} className="h-8 w-8 rounded-lg shadow-sm" />
+      </motion.span>
       <span className="text-lg font-extrabold tracking-tight">
         Bazaar<span className="text-brand-600">Scan</span> <span className="text-saffron-500">AI</span>
       </span>
